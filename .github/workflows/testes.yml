@@ -10,7 +10,13 @@ jobs:
         env: { POSTGRES_PASSWORD: teste }
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
-    env: { PGHOST: localhost, PGUSER: postgres, PGPASSWORD: teste }
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: teste
+      # valores de mentira: o build so precisa que existam
+      NEXT_PUBLIC_SUPABASE_URL: https://exemplo.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_exemplo
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
