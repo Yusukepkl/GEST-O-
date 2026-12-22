@@ -2,9 +2,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePerfil } from "@/components/casca";
-import { Campo, Espera, Seta, Texto, erroTexto, useAcao, useDados } from "@/components/ui";
-import { exportar, importar, listarEquipe, obterConfig, sair, salvarConfig, salvarPerfil } from "@/lib/dados";
+import { Logo, useMarca } from "@/components/marca";
+import { Campo, Espera, Seta, Texto, erroTexto, recado, useAcao, useDados } from "@/components/ui";
+import { exportar, importar, listarEquipe, obterConfig, sair, salvarConfig, salvarPerfil, trocarLogo } from "@/lib/dados";
 import { hoje } from "@/lib/formato";
+import { prepararLogo } from "@/lib/foto";
 import type { Config } from "@/lib/tipos";
 
 const MSG = [["msg_confirmacao", "Confirmação da OS"], ["msg_pronto", "Óculos prontos"], ["msg_cobranca", "Lembrete de saldo"]] as const;
@@ -17,6 +19,7 @@ export default function Ajustes() {
   const [passo, setPasso] = useState("");
   const [resultado, setResultado] = useState("");
   const { ocupado, fazer } = useAcao();
+  const { marca, recarregar: recarregarMarca } = useMarca();
   if (!dados || !c) return <Espera erro={erro} tentar={recarregar} />;
 
   const baixar = () => fazer(async () => {
@@ -39,6 +42,10 @@ export default function Ajustes() {
       finally { setPasso(""); }
     });
   };
+  const gravarLogo = (preparar: () => Promise<Blob>) => fazer(async () => { await trocarLogo(eu.empresa_id, await preparar()); await recarregarMarca(); }, "Logo salvo.");
+  const tirarLogo = async (antes: string) => {
+    if (await fazer(async () => { await trocarLogo(eu.empresa_id, null); await recarregarMarca(); })) recado("Logo retirado.", () => void gravarLogo(async () => (await fetch(antes)).blob()));
+  };
 
   return <div className="mx-auto grid max-w-3xl gap-4">
     <div className="flex items-center justify-between"><h1>Ajustes</h1><button className="elo" onClick={async () => { await sair(); window.location.href = "/entrar"; }}>Sair da conta</button></div>
@@ -52,9 +59,15 @@ export default function Ajustes() {
           <label className={`botao ${ocupado ? "opacity-45" : ""}`}>Importar arquivo<input type="file" accept=".json,application/json" className="sr-only" disabled={ocupado} onChange={(e) => { void trazer(e.target.files?.[0]); e.target.value = ""; }} /></label></div>
         <p role="status" className="font-semibold empty:hidden">{passo || resultado}</p>
       </section>
-      <form className="folha grid gap-4" onSubmit={(e) => { e.preventDefault(); void fazer(() => salvarConfig(eu.empresa_id, { nome_loja: c.nome_loja, msg_confirmacao: c.msg_confirmacao, msg_pronto: c.msg_pronto, msg_cobranca: c.msg_cobranca, whatsapp_automatico: c.whatsapp_automatico }), "Ajustes salvos."); }}>
-        <h2>Loja e mensagens</h2>
-        <Campo rotulo="Nome da loja"><Texto required valor={c.nome_loja} mudar={(v) => setC({ ...c, nome_loja: v })} /></Campo>
+      <form className="folha grid gap-4" onSubmit={(e) => { e.preventDefault(); void fazer(async () => { await salvarConfig(eu.empresa_id, { nome_loja: c.nome_loja, contato_loja: (c.contato_loja ?? "").trim(), msg_confirmacao: c.msg_confirmacao, msg_pronto: c.msg_pronto, msg_cobranca: c.msg_cobranca, whatsapp_automatico: c.whatsapp_automatico }); await recarregarMarca(); }, "Ajustes salvos."); }}>
+        <h2>Marca e mensagens</h2>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {marca?.logo ? <span className="rounded-xl border border-linha p-1"><Logo src={marca.logo} className="h-16 max-w-44" /></span> : <span className="grid h-20 w-28 place-items-center rounded-xl border border-dashed border-[#a9b8b3] text-[15px] text-tinta-2">Sem logo</span>}
+          <label className={`botao ${ocupado ? "opacity-45" : ""}`}>{marca?.logo ? "Trocar logo" : "Escolher logo"}<input type="file" accept="image/*" className="sr-only" disabled={ocupado} onChange={(e) => { const f = e.target.files?.[0]; if (f) void gravarLogo(() => prepararLogo(f)); e.target.value = ""; }} /></label>
+          {marca?.logo && <button type="button" className="elo text-alerta" disabled={ocupado} onClick={() => void tirarLogo(marca.logo!)}>Retirar logo</button>}
+        </div>
+        <Campo rotulo="Nome da loja"><Texto required valor={c.nome_loja} maxLength={80} mudar={(v) => setC({ ...c, nome_loja: v })} /></Campo>
+        <Campo rotulo="Endereço e telefone da loja (opcional)" dica="Sai no comprovante da OS, embaixo do nome."><textarea className="entrada" rows={2} value={c.contato_loja ?? ""} maxLength={200} onChange={(e) => setC({ ...c, contato_loja: e.target.value })} /></Campo>
         {MSG.map(([k, r]) => <Campo key={k} rotulo={r}><textarea className="entrada" required value={c[k]} onChange={(e) => setC({ ...c, [k]: e.target.value })} /></Campo>)}
         <p className="text-tinta-2">O sistema troca {"{nome}, {loja}, {os}, {servico}, {previsao}, {saldo} e {valor_saldo}"} pelos dados da OS. {"{saldo}"} só aparece quando falta pagar.</p>
         {eu.whatsapp_liberado && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-6 shrink-0 accent-marca" checked={c.whatsapp_automatico} onChange={(e) => setC({ ...c, whatsapp_automatico: e.target.checked })} />

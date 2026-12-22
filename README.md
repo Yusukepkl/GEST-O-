@@ -7,6 +7,8 @@ Ordens de serviço, clientes, receitas, caixa e WhatsApp da ótica. Feito para o
 - **Oficina:** as OS por etapa, com botão para avançar e desfazer, busca e a lista completa com filtros.
 - **Consertos:** aba própria, com Aguardando, Pronto e Entregue. Avisa quando um conserto passa de 3 dias em Aguardando. Usa a mesma numeração e o mesmo caixa das outras OS.
 - **OS:** número sequencial, etapa de cada serviço, receita, fotos, pagamentos parciais e histórico de etapas.
+- **Comprovante em PDF:** sai com o logo e o nome da ótica, o valor pago e o saldo, para imprimir ou mandar no WhatsApp. É montado no próprio aparelho e não fica em nenhum endereço da internet.
+- **Marca da ótica:** em Ajustes, cada dono escolhe o logo, o nome e o contato da própria loja.
 - **Clientes:** último grau no topo, cadastro completo opcional, total gasto, saldo em aberto e junção de cadastros repetidos.
 - **Caixa:** fechamento por dia, semana, mês e ano, por forma de pagamento (Pix, cartão e dinheiro), com o mês aberto dia a dia e planilha CSV. Quem ainda deve recebe o lembrete dali mesmo.
 - **WhatsApp:** mensagem pronta e editável, oferecida quando o óculos fica pronto, com o registro do último aviso. O aviso automático pela Evolution API é opcional.

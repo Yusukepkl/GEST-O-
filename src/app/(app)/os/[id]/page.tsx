@@ -3,8 +3,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { usePerfil } from "@/components/casca";
+import { JanelaComprovante } from "@/components/comprovante";
 import { FormGrau, QuadroGrau, lerFormGrau, type GrauEscrito } from "@/components/grau";
 import { EditorItens, itemVazio, lerItens } from "@/components/itens";
+import { Logo, useMarca } from "@/components/marca";
 import { JanelaEntregar, JanelaReceber } from "@/components/receber";
 import { Campo, Espera, Janela, Oculos, Seta, Texto, Valor, prazo, recado, useAcao, useDados } from "@/components/ui";
 import { JanelaLink, JanelaZap } from "@/components/zap";
@@ -16,7 +18,7 @@ import { ETAPA, FLUXO, FORMA, etapaDo, fluxoDe, type Anexo, type Forma, type Sta
 const CURTA: Partial<Record<Status, string>> = { aguardando: "Aguarda", laboratorio: "Lab.", montagem: "Monta", pronto: "Pronto", entregue: "Entregue" };
 const PASSO: Partial<Record<Status, string>> = { laboratorio: "Mandar ao laboratório", montagem: "Passar para montagem", pronto: "Marcar como pronto", entregue: "Entregar ao cliente" };
 
-type Aberta = "zap" | "link" | "receber" | "entregar" | "editar" | "grau" | "cliente" | "cancelar" | { apagar: string } | { foto: Anexo } | null;
+type Aberta = "zap" | "link" | "comprovante" | "receber" | "entregar" | "editar" | "grau" | "cliente" | "cancelar" | { apagar: string } | { foto: Anexo } | null;
 
 export default function PaginaOS() {
   const { id } = useParams<{ id: string }>();
@@ -24,6 +26,7 @@ export default function PaginaOS() {
   const [janela, setJanela] = useState<Aberta>(null);
   const { ocupado, fazer } = useAcao();
   const dono = usePerfil().papel === "dono";
+  const { marca } = useMarca();
   if (!dados) return <Espera erro={erro} tentar={recarregar} />;
   const { ordem: o, itens, graus, pagamentos, anexos, eventos, avisos } = dados;
   const fechar = () => setJanela(null);
@@ -48,7 +51,7 @@ export default function PaginaOS() {
 
   return <>
     <header className="cabeca pb-5"><div className="mx-auto max-w-6xl">
-      <div className="flex items-center justify-between"><Link href={conserto ? "/consertos" : "/"} className="inline-flex min-h-11 items-center font-semibold text-[#d3ebe3]">{conserto ? "Consertos" : "Oficina"}</Link><span className="font-semibold text-[#d3ebe3]">{conserto ? "Conserto, OS" : "OS"} {o.numero_os}</span></div>
+      <div className="flex items-center justify-between"><Link href={conserto ? "/consertos" : "/"} className="inline-flex min-h-11 items-center font-semibold text-[#d3ebe3]">{conserto ? "Consertos" : "Oficina"}</Link><span className="flex items-center gap-2.5 font-semibold text-[#d3ebe3]">{marca?.logo && <span className="lg:hidden"><Logo src={marca.logo} className="h-8 max-w-20" /></span>}{conserto ? "Conserto, OS" : "OS"} {o.numero_os}</span></div>
       <div className="lg:flex lg:items-center lg:gap-12">
         <Oculos etapa={Math.max(0, desenho)} className={`mx-auto mt-1 w-44 shrink-0 lg:mx-0 lg:mb-6 ${desenho === 1 ? "mb-7" : desenho === 2 ? "mb-2" : "-mb-3"} ${pos < 0 ? "opacity-40" : ""}`} />
         <div className="min-w-0 flex-1">
@@ -70,11 +73,12 @@ export default function PaginaOS() {
             {o.telefone && o.status !== "cancelada" && <button className={`botao ${anterior ? "" : "col-span-2"}`} onClick={() => setJanela("zap")}>WhatsApp</button>}
             {anterior && <button className={`botao ${o.telefone ? "" : "col-span-2"}`} disabled={ocupado} onClick={() => mover(anterior)}>{o.status === "entregue" ? "Desfazer entrega" : "Voltar etapa"}</button>}
           </div>
+          {o.status !== "cancelada" && <button className="botao" onClick={() => setJanela("comprovante")}>Ver comprovante</button>}
           {o.status === "pronto" && o.telefone && <p className="text-center text-tinta-2">{!avisado ? "Cliente ainda não avisado." : avisado.status_envio === "aberto" ? `Conversa de aviso aberta em ${dataHora(avisado.enviado_em)}.` : avisado.status_envio === "pendente" ? "O aviso automático pode não ter saído. Confira no WhatsApp." : `Cliente avisado em ${dataHora(avisado.enviado_em)}.`}</p>}
         </section>
 
         <section className="folha">
-          <div className="flex items-end justify-between gap-3"><div><span className="text-tinta-2">{o.saldo_restante > 0 ? "Falta receber" : o.valor_total > 0 ? "Tudo pago" : "Sem valor anotado"}</span>
+          <div className="flex flex-wrap items-end justify-between gap-3"><div><span className="text-tinta-2">{o.saldo_restante > 0 ? "Falta receber" : o.valor_total > 0 ? "Tudo pago" : "Sem valor anotado"}</span>
             <Valor valor={o.saldo_restante > 0 ? o.saldo_restante : o.valor_total} className="text-[34px] leading-tight font-[750] tracking-tight tabular-nums" /></div>
             {o.saldo_restante > 0 && <button className="botao" onClick={() => setJanela("receber")}>Receber</button>}</div>
           {o.valor_total > 0 && <><div className="mt-3 mb-1.5 h-3.5 overflow-hidden rounded-full bg-claro"><i className="block h-full origin-left bg-marca transition-transform duration-700 ease-(--sai)" style={{ transform: `scaleX(${recebido})` }} /></div>
@@ -126,6 +130,7 @@ export default function PaginaOS() {
 
     {janela === "zap" && <JanelaZap o={o} fechar={() => { fechar(); void recarregar(); }} />}
     {janela === "link" && <JanelaLink o={o} fechar={fechar} />}
+    {janela === "comprovante" && <JanelaComprovante ficha={dados} fechar={fechar} />}
     {janela === "receber" && <JanelaReceber o={o} fechar={fechar} feito={pronto} />}
     {janela === "entregar" && <JanelaEntregar resta={o.saldo_restante} ocupado={ocupado} fechar={fechar} receber={(f) => mover("entregue", f)} liberar={() => mover("entregue", null, true)} />}
     {janela === "editar" && <Editar ficha={dados} fechar={fechar} feito={pronto} />}

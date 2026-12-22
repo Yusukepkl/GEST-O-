@@ -28,4 +28,4 @@ export async function proxy(request: NextRequest) {
   return destino;
 }
 
-export const config = { matcher: ["/((?!_next/|icon|apple-icon|manifest|favicon).*)"] };
+export const config = { matcher: ["/((?!_next/|icon|apple-icon|manifest|favicon|fontes/).*)"] };
