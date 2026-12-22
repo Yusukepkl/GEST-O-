@@ -37,6 +37,15 @@ export default function Entrar() {
     setCriar(false);
     setAviso("Conta criada. Abra o e-mail de confirmação e depois entre aqui.");
   };
+  const esqueci = async () => {
+    if (!email.trim()) return setAviso("Escreva seu e-mail acima e toque de novo em Esqueci a senha.");
+    setOcupado(true); setAviso("");
+    const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/nova-senha` });
+    setOcupado(false);
+    // nao diz se o e-mail tem conta
+    setAviso(!error ? "Se este e-mail tiver conta, o link para criar outra senha chega em instantes. Abra neste mesmo navegador."
+      : /rate limit|security purposes/i.test(error.message) ? "Muitas tentativas. Espere alguns minutos." : "Não deu para enviar agora. Confira a internet e tente de novo.");
+  };
   return <main className="grid min-h-dvh content-center justify-items-center gap-7 bg-marca p-4">
     <Oculos className="w-52" />
     {suspenso ? <Suspenso empresa={suspenso.empresa_nome} contato={suspenso} voltar={() => setSuspenso(null)} /> : <form className="folha grid w-full max-w-md gap-4 rounded-[26px] p-6" onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
@@ -45,6 +54,7 @@ export default function Entrar() {
           <Campo rotulo="Senha"><Texto type="password" autoComplete={criar ? "new-password" : "current-password"} required valor={senha} mudar={setSenha} /></Campo>
           {aviso && <p role="alert" className="font-semibold">{aviso}</p>}
           <button className="botao botao-forte" disabled={ocupado}>{criar ? "Criar conta" : "Entrar"}</button>
+          {!criar && <button type="button" className="elo justify-self-center" disabled={ocupado} onClick={() => void esqueci()}>Esqueci a senha</button>}
           <button type="button" className="elo justify-self-center" onClick={() => { setCriar(!criar); setAviso(""); }}>{criar ? "Já tenho conta" : "Criar minha conta"}</button>
     </form>}
   </main>;
