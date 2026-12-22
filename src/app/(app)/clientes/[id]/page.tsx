@@ -13,7 +13,7 @@ import { FORMA, type Cliente } from "@/lib/tipos";
 export default function PaginaCliente() {
   const { id } = useParams<{ id: string }>();
   const rota = useRouter();
-  const { dados, erro, recarregar } = useDados(() => obterCliente(id), id);
+  const { dados, erro, recarregar } = useDados(() => obterCliente(id), id, true);
   const [janela, setJanela] = useState<"editar" | "mesclar" | "grau" | "zap" | "excluir" | null>(null);
   const [rx, setRx] = useState<GrauEscrito>({});
   const { ocupado, fazer } = useAcao();

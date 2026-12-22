@@ -8,7 +8,7 @@ import { EditorItens, itemVazio, lerItens } from "@/components/itens";
 import { JanelaEntregar, JanelaReceber } from "@/components/receber";
 import { Campo, Espera, Janela, Oculos, Seta, Texto, Valor, prazo, recado, useAcao, useDados } from "@/components/ui";
 import { JanelaZap } from "@/components/zap";
-import { anexar, apagarPagamento, editarOS, listarClientes, mudarEtapaServico, mudarStatus, obterOS, registrarReceita, removerAnexo, trocarCliente, type FichaOS } from "@/lib/dados";
+import { anexar, apagarPagamento, editarOS, listarClientes, mudarEtapaServico, mudarStatus, obterOS, registrarReceita, removerAnexo, trocarCliente, ultimoAviso, type FichaOS } from "@/lib/dados";
 import { reduzirFoto } from "@/lib/foto";
 import { data, dataHora, dinheiro, escreverValor, lerValor, telefone } from "@/lib/formato";
 import { ETAPA, FLUXO, FORMA, etapaDo, type Anexo, type Forma, type Status } from "@/lib/tipos";
@@ -20,27 +20,29 @@ type Aberta = "zap" | "receber" | "entregar" | "editar" | "grau" | "cliente" | "
 
 export default function PaginaOS() {
   const { id } = useParams<{ id: string }>();
-  const { dados, erro, recarregar } = useDados(() => obterOS(id), id);
+  const { dados, erro, recarregar } = useDados(() => obterOS(id), id, true);
   const [janela, setJanela] = useState<Aberta>(null);
   const { ocupado, fazer } = useAcao();
   const dono = usePerfil().papel === "dono";
   if (!dados) return <Espera erro={erro} tentar={recarregar} />;
-  const { ordem: o, itens, graus, pagamentos, anexos, eventos } = dados;
+  const { ordem: o, itens, graus, pagamentos, anexos, eventos, avisos } = dados;
   const fechar = () => setJanela(null);
   const pronto = async () => { fechar(); await recarregar(); };
   const pos = FLUXO.indexOf(o.status), proxima = pos >= 0 ? FLUXO[pos + 1] : undefined, anterior = pos > 0 ? FLUXO[pos - 1] : undefined;
+  const contar = (s: Status, aviso: string | null) => recado(aviso ?? (s === "entregue" ? "Entrega registrada." : `OS em ${ETAPA[s]}.`), undefined, s === "pronto" && !aviso && o.telefone ? () => setJanela("zap") : undefined);
   const mover = (s: Status, receber: Forma | null = null, liberar = false) => fazer(async () => {
     const aviso = await mudarStatus(o.id, s, receber, liberar);
     await pronto();
-    recado(aviso ?? (s === "entregue" ? "Entrega registrada." : `OS em ${ETAPA[s]}.`));
+    contar(s, aviso);
   });
   const enviarFoto = (f: File | undefined, tipo: Anexo["tipo_anexo"]) => f && fazer(async () => { await anexar(o.id, await reduzirFoto(f), tipo); await recarregar(); }, "Foto salva.");
 
   const passarServico = (item: string, etapa: Status) => fazer(async () => {
     const r = await mudarEtapaServico(o, item, etapa);
     await recarregar();
-    if (r.aviso || r.status !== o.status) recado(r.aviso ?? `OS em ${ETAPA[r.status]}.`);
+    if (r.status !== o.status) contar(r.status, r.aviso);
   });
+  const avisado = ultimoAviso(avisos, "pronto");
   const andando = pos >= 0 && pos < 4, recebido = o.valor_total > 0 ? Math.min(1, o.total_pago / o.valor_total) : 0;
 
   return <>
@@ -67,6 +69,7 @@ export default function PaginaOS() {
             {o.telefone && o.status !== "cancelada" && <button className={`botao ${anterior ? "" : "col-span-2"}`} onClick={() => setJanela("zap")}>WhatsApp</button>}
             {anterior && <button className={`botao ${o.telefone ? "" : "col-span-2"}`} disabled={ocupado} onClick={() => mover(anterior)}>{o.status === "entregue" ? "Desfazer entrega" : "Voltar etapa"}</button>}
           </div>
+          {o.status === "pronto" && o.telefone && <p className="text-center text-tinta-2">{!avisado ? "Cliente ainda não avisado." : avisado.status_envio === "aberto" ? `Conversa de aviso aberta em ${dataHora(avisado.enviado_em)}.` : avisado.status_envio === "pendente" ? "O aviso automático pode não ter saído. Confira no WhatsApp." : `Cliente avisado em ${dataHora(avisado.enviado_em)}.`}</p>}
         </section>
 
         <section className="folha">
@@ -119,7 +122,7 @@ export default function PaginaOS() {
       </div>
     </div>
 
-    {janela === "zap" && <JanelaZap o={o} fechar={fechar} />}
+    {janela === "zap" && <JanelaZap o={o} fechar={() => { fechar(); void recarregar(); }} />}
     {janela === "receber" && <JanelaReceber o={o} fechar={fechar} feito={pronto} />}
     {janela === "entregar" && <JanelaEntregar resta={o.saldo_restante} ocupado={ocupado} fechar={fechar} receber={(f) => mover("entregue", f)} liberar={() => mover("entregue", null, true)} />}
     {janela === "editar" && <Editar ficha={dados} fechar={fechar} feito={pronto} />}

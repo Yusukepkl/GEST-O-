@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { JanelaEntregar } from "@/components/receber";
 import { CartaoOS, Espera, erroTexto, recado, semMovimento, useDados } from "@/components/ui";
+import { JanelaZap } from "@/components/zap";
 import { listarOrdens, mudarStatus } from "@/lib/dados";
 import { digitos, dinheiro, normalizar } from "@/lib/formato";
 import { ETAPA, FLUXO, type Forma, type Ordem, type Status } from "@/lib/tipos";
@@ -16,23 +17,26 @@ const porUrgencia = (a: Ordem, b: Ordem) =>
   (a.previsao_entrega ?? "9999").localeCompare(b.previsao_entrega ?? "9999") || a.numero_os - b.numero_os;
 
 export default function Oficina() {
-  const { dados, erro, recarregar } = useDados(listarOrdens, "ordens");
+  const { dados, erro, recarregar } = useDados(listarOrdens, "ordens", true);
   const [aba, setAba] = useState(0);
   const [busca, setBusca] = useState("");
   const [indo, setIndo] = useState<string | null>(null);
   const [entregar, setEntregar] = useState<Ordem | null>(null);
+  const [zap, setZap] = useState<Ordem | null>(null);
   const trilho = useRef<HTMLDivElement>(null), abas = useRef<HTMLDivElement>(null), guia = useRef<HTMLSpanElement>(null);
   const lugares = useRef(new Map<string, number>());
   const trava = useRef(false);
   const grupos = useMemo(() => BANCADA.map((s) => (dados ?? []).filter((o) => o.status === s).sort(porUrgencia)), [dados]);
 
-  // quem ficou na coluna desliza para o lugar novo quando um cartao sai
+  // quem ficou na coluna desliza para o lugar novo quando um cartao sai; quem chega de outro aparelho entra subindo
   useLayoutEffect(() => {
     const novos = new Map<string, number>();
     trilho.current?.querySelectorAll<HTMLElement>("[data-os]").forEach((el) => {
       const id = el.dataset.os!, topo = el.offsetTop, antes = lugares.current.get(id);
       novos.set(id, topo);
-      if (antes !== undefined && antes !== topo && !semMovimento()) el.animate([{ transform: `translateY(${antes - topo}px)` }, { transform: "none" }], { duration: 380, easing: SAI });
+      if (semMovimento()) return;
+      if (antes === undefined && lugares.current.size) el.animate([{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: SAI });
+      if (antes !== undefined && antes !== topo) el.animate([{ transform: `translateY(${antes - topo}px)` }, { transform: "none" }], { duration: 380, easing: SAI });
     });
     lugares.current = novos;
   }, [grupos]);
@@ -59,7 +63,8 @@ export default function Oficina() {
       await recarregar();
       const nome = o.cliente_nome.split(" ")[0];
       if (volta) recado(`${nome} voltou para ${ETAPA[para].toLowerCase()}`);
-      else recado(aviso ?? (para === "entregue" ? `${nome}: entregue${receber ? `, ${dinheiro(o.saldo_restante)} recebidos` : ""}` : `${nome} em ${ETAPA[para].toLowerCase()}`), () => void mover(o, o.status, null, false, true));
+      else recado(aviso ?? (para === "entregue" ? `${nome}: entregue${receber ? `, ${dinheiro(o.saldo_restante)} recebidos` : ""}` : `${nome} em ${ETAPA[para].toLowerCase()}`), () => void mover(o, o.status, null, false, true),
+        para === "pronto" && !aviso && o.telefone ? () => setZap({ ...o, status: para }) : undefined);
     } catch (e) { recado(erroTexto(e)); }
     finally { trava.current = false; setIndo(null); }
   };
@@ -101,6 +106,7 @@ export default function Oficina() {
         <div className="grid gap-2.5">{grupos[i].map((o) => <CartaoOS key={o.id} o={o} avancar={{ nome: PASSO[s]!, ocupado: indo !== null, fazer: () => avancar(o) }} />)}</div>
         {!grupos[i].length && <p className="px-5 py-8 text-center text-tinta-2">{dados.length ? "Nada aqui agora." : "Nenhuma OS ainda. Toque em Nova OS para abrir a primeira, ou importe seus dados em Ajustes."}</p>}
       </section>)}</div>}
+    {zap && <JanelaZap o={zap} fechar={() => setZap(null)} />}
     {entregar && <JanelaEntregar resta={entregar.saldo_restante} ocupado={indo !== null} fechar={() => setEntregar(null)} receber={(f) => void mover(entregar, "entregue", f)} liberar={() => void mover(entregar, "entregue", null, true)} />}
   </>;
 }

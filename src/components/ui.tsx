@@ -1,20 +1,22 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { aoMudar } from "@/lib/dados";
 import { dataCurta, dinheiro, hoje } from "@/lib/formato";
 import type { Ordem } from "@/lib/tipos";
 
 /* recado curto no rodape, com desfazer quando a acao tem volta */
-type Recado = { texto: string; desfazer?: () => void };
+type Recado = { texto: string; desfazer?: () => void; avisar?: () => void };
 let mostrar: (r: Recado) => void = () => {};
-export const recado = (texto: string, desfazer?: () => void) => mostrar({ texto, desfazer });
+export const recado = (texto: string, desfazer?: () => void, avisar?: () => void) => mostrar({ texto, desfazer, avisar });
 export const erroTexto = (e: unknown) => (e instanceof Error ? e.message : "Algo deu errado. Tente de novo.");
 export function Recados() {
   const [r, setR] = useState<Recado | null>(null);
   useEffect(() => { mostrar = setR; }, []);
-  useEffect(() => { if (r) { const x = setTimeout(() => setR(null), r.desfazer ? 7000 : 5000); return () => clearTimeout(x); } }, [r]);
+  useEffect(() => { if (r) { const x = setTimeout(() => setR(null), r.desfazer || r.avisar ? 7000 : 5000); return () => clearTimeout(x); } }, [r]);
   return <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+88px)] z-50 flex justify-center px-4 lg:bottom-8 lg:pl-52">
     {r && <div key={r.texto} className="entra pointer-events-auto flex min-h-13 items-center gap-1 rounded-2xl bg-tinta py-1 pr-2 pl-5 font-semibold text-white"><span className="pr-3">{r.texto}</span>
+      {r.avisar && <button className="min-h-11 px-3 font-bold text-[#d9f26b]" onClick={() => { const abrir = r.avisar!; setR(null); abrir(); }}>Avisar</button>}
       {r.desfazer && <button className="min-h-11 px-3 font-bold text-[#d9f26b]" onClick={() => { const volta = r.desfazer!; setR(null); volta(); }}>Desfazer</button>}</div>}
   </div>;
 }
@@ -43,8 +45,8 @@ export function Valor({ valor, className }: { valor: number; className?: string 
 
 export const Seta = ({ className = "size-6" }: { className?: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}><path d="M5 12h13M12.5 6l6 6-6 6" /></svg>;
 
-/** Carrega dados e recarrega quando a pessoa volta para o app. */
-export function useDados<T>(buscar: () => Promise<T>, chave: string) {
+/** Carrega dados e recarrega quando a pessoa volta para o app. Com "vivo", tambem quando outro aparelho muda algo. */
+export function useDados<T>(buscar: () => Promise<T>, chave: string, vivo = false) {
   const [dados, setDados] = useState<T | null>(null);
   const [erro, setErro] = useState("");
   const fn = useRef(buscar);
@@ -63,6 +65,7 @@ export function useDados<T>(buscar: () => Promise<T>, chave: string) {
     document.addEventListener("visibilitychange", voltou);
     return () => document.removeEventListener("visibilitychange", voltou);
   }, [chave, recarregar]);
+  useEffect(() => (vivo ? aoMudar(() => void recarregar()) : undefined), [vivo, recarregar]);
   return { dados, erro, recarregar };
 }
 

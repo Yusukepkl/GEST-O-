@@ -1,7 +1,7 @@
 import { hoje } from "./formato";
 import { sb } from "./supabase";
 import { converterLegado, ehLegado, type Backup } from "./legado";
-import type { Acesso, Anexo, Cadastro, Cliente, Config, Contato, Empresa, EventoOS, Evento, Forma, Grau, Item, Ordem, Pagamento, Perfil, Status } from "./tipos";
+import type { Acesso, Anexo, Aviso, Cadastro, Cliente, Config, Contato, Empresa, EventoOS, Evento, Forma, Grau, Item, Ordem, Pagamento, Perfil, Status } from "./tipos";
 
 type Resposta<T> = { data: T | null; error: { message: string; code?: string } | null };
 function ok<T>(r: Resposta<T>): T {
@@ -25,31 +25,60 @@ const paraGrau = ({ perto_od, perto_oe, ...g }: Grau & { perto_od?: string; pert
 type LinhaPagamento = Omit<Pagamento, "detalhe"> & { observacoes: string };
 const paraPagamento = <T extends LinhaPagamento>({ observacoes, ...p }: T) => ({ ...p, detalhe: observacoes || null, pago_em: hoje(new Date(p.pago_em)) });
 
+/* ao vivo: outro aparelho mexeu numa OS ou num pagamento, esta tela busca de novo */
+const ouvintes = new Set<() => void>();
+let canal: ReturnType<typeof sb.channel> | null = null, junta: ReturnType<typeof setTimeout>;
+const mudou = () => {
+  clearTimeout(junta); // uma entrega mexe na OS e no pagamento: uma busca so para os dois
+  junta = setTimeout(() => { if (document.visibilityState === "visible") ouvintes.forEach((f) => f()); }, 400);
+};
+export function aoMudar(f: () => void): () => void {
+  ouvintes.add(f);
+  if (!canal) {
+    let caiu = false;
+    canal = sb.channel("loja");
+    for (const table of ["ordens_servico", "pagamentos"]) canal.on("postgres_changes", { event: "*", schema: "public", table }, mudou);
+    canal.subscribe((s) => { if (s !== "SUBSCRIBED") caiu = true; else if (caiu) { caiu = false; mudou(); } }); // o que mudou durante a queda nao e reenviado
+  }
+  return () => {
+    ouvintes.delete(f);
+    // trocar de tela nao derruba a conexao
+    setTimeout(() => { if (!ouvintes.size && canal) { void sb.removeChannel(canal); canal = null; } }, 5000);
+  };
+}
+
 /* ordens */
 export const listarOrdens = () =>
   todas<Ordem>((a, b) => sb.from("v_ordens").select("*").order("numero_os", { ascending: false }).range(a, b));
 
-export interface FichaOS { ordem: Ordem; itens: Item[]; graus: Grau[]; pagamentos: Pagamento[]; anexos: Anexo[]; eventos: EventoOS[] }
+export interface FichaOS { ordem: Ordem; itens: Item[]; graus: Grau[]; pagamentos: Pagamento[]; anexos: Anexo[]; eventos: EventoOS[]; avisos: Aviso[] }
 export async function obterOS(id: string): Promise<FichaOS> {
-  const [ordem, itens, graus, pagamentos, anexos, eventos] = await Promise.all([
+  const [ordem, itens, graus, pagamentos, anexos, eventos, avisos] = await Promise.all([
     sb.from("v_ordens").select("*").eq("id", id).maybeSingle(),
     sb.from("os_itens").select("*").eq("os_id", id).order("ordem"),
     sb.from("receitas_graus").select("*").eq("os_id", id).order("created_at", { ascending: false }),
     sb.from("pagamentos").select("*").eq("os_id", id).order("created_at"),
     sb.from("os_anexos").select("*").eq("os_id", id).order("created_at"),
     sb.from("os_eventos").select("id,de,para,created_at").eq("os_id", id).order("created_at"),
+    listarAvisos(id),
   ]);
   const o = ok(ordem) as Ordem | null;
   if (!o) throw new Error("Esta OS não foi encontrada.");
   return {
     ordem: o, itens: ok(itens) as Item[], graus: (ok(graus) as Grau[]).map(paraGrau), pagamentos: (ok(pagamentos) as LinhaPagamento[]).map(paraPagamento),
-    anexos: await comLinks(ok(anexos) as Anexo[]), eventos: ok(eventos) as EventoOS[],
+    anexos: await comLinks(ok(anexos) as Anexo[]), eventos: ok(eventos) as EventoOS[], avisos,
   };
 }
+/** O link vale uma hora e e reaproveitado: buscar a OS de novo nao baixa as fotos outra vez. */
+const links = new Map<string, { url: string; ate: number }>();
 async function comLinks(anexos: Anexo[]): Promise<Anexo[]> {
-  if (!anexos.length) return [];
-  const { data } = await sb.storage.from("anexos").createSignedUrls(anexos.map((a) => a.storage_path), 3600);
-  return anexos.map((a) => ({ ...a, url: data?.find((d) => d.path === a.storage_path)?.signedUrl || undefined }));
+  const valido = (a: Anexo) => { const l = links.get(a.storage_path); return l && l.ate > Date.now() ? l.url : undefined; };
+  const faltam = anexos.filter((a) => !valido(a)).map((a) => a.storage_path);
+  if (faltam.length) {
+    const { data } = await sb.storage.from("anexos").createSignedUrls(faltam, 3600);
+    data?.forEach((d) => { if (d.path && d.signedUrl) links.set(d.path, { url: d.signedUrl, ate: Date.now() + 50 * 60000 }); });
+  }
+  return anexos.map((a) => ({ ...a, url: valido(a) }));
 }
 export const proximoNumero = async () => ok(await sb.rpc("proximo_numero_os")) as number;
 /** A chave identifica a tentativa: repetir com a mesma chave devolve a mesma OS. */
@@ -148,8 +177,13 @@ export const meuAcesso = async () => ok(await sb.rpc("meu_acesso")) as Acesso | 
 export const listarEquipe = async () => ok(await sb.from("equipe").select("*").order("created_at")) as Perfil[];
 export const salvarPerfil = async (p: Perfil) => { ok(await sb.rpc("definir_membro", { p_user_id: p.user_id, p_papel: p.papel, p_ativo: p.ativo })); };
 export const sair = async () => { await sb.auth.signOut(); };
+const EVENTO: Record<Evento, Aviso["evento"]> = { confirmacao: "confirmacao_os", pronto: "oculos_pronto", cobranca: "cobranca" };
+/** O ultimo aviso deste tipo nesta OS. Os que deram erro nao contam. */
+export const ultimoAviso = (avisos: Aviso[], evento: Evento) => avisos.find((a) => a.evento === EVENTO[evento] && a.status_envio !== "erro");
+export const listarAvisos = async (os: string) =>
+  ok(await sb.from("whatsapp_logs").select("id,evento,modo,status_envio,enviado_em").eq("os_id", os).order("enviado_em", { ascending: false })) as Aviso[];
 export const registrarAviso = async (o: Ordem, evento: Evento) => {
-  ok(await sb.from("whatsapp_logs").insert({ os_id: o.id, cliente_id: o.cliente_id, telefone: o.telefone, evento: { confirmacao: "confirmacao_os", pronto: "oculos_pronto", cobranca: "cobranca" }[evento], modo: "manual", status_envio: "aberto" }));
+  ok(await sb.from("whatsapp_logs").insert({ os_id: o.id, cliente_id: o.cliente_id, telefone: o.telefone, evento: EVENTO[evento], modo: "manual", status_envio: "aberto" }));
 };
 
 /* oticas: so o dono do sistema */

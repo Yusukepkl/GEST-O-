@@ -7,8 +7,9 @@ Ordens de serviço, clientes, receitas, caixa e WhatsApp da ótica. Feito para o
 - **Oficina:** as OS por etapa, com botão para avançar e desfazer, busca e a lista completa com filtros.
 - **OS:** número sequencial, etapa de cada serviço, receita, fotos, pagamentos parciais e histórico de etapas.
 - **Clientes:** último grau no topo, cadastro completo opcional, total gasto, saldo em aberto e junção de cadastros repetidos.
-- **Caixa:** fechamento por dia, semana, mês e ano, por forma de pagamento, com quem ainda deve e planilha CSV.
-- **WhatsApp:** mensagem pronta e editável. O aviso automático pela Evolution API é opcional.
+- **Caixa:** fechamento por dia, semana, mês e ano, por forma de pagamento, com planilha CSV. Quem ainda deve recebe o lembrete dali mesmo.
+- **WhatsApp:** mensagem pronta e editável, oferecida quando o óculos fica pronto, com o registro do último aviso. O aviso automático pela Evolution API é opcional.
+- **Ao vivo:** mudou a etapa ou entrou um pagamento em um aparelho, os outros atualizam sozinhos.
 - **Backup:** arquivo único com tudo, inclusive fotos.
 - **Óticas:** cada ótica tem o próprio login e só vê os próprios dados. O dono do sistema cadastra cada uma, suspende e libera o acesso.
 

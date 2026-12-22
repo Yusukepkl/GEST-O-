@@ -25,6 +25,11 @@ export interface Pagamento {
 }
 export interface Anexo { id: string; os_id: string; storage_path: string; tipo_anexo: "pedido" | "receita" | "outro"; url?: string }
 export interface EventoOS { id: string; de: Status | null; para: Status; created_at: string }
+/** "aberto" quer dizer que a conversa foi aberta; quem envia e a pessoa. */
+export interface Aviso {
+  id: string; evento: "confirmacao_os" | "oculos_pronto" | "cobranca" | "outro"; modo: "manual" | "automatico";
+  status_envio: "aberto" | "pendente" | "enviado" | "erro"; enviado_em: string;
+}
 export interface Cliente {
   id: string; nome: string; nome_receita: string | null; nome_contato: string | null; telefone: string | null;
   observacoes: string | null; endereco: string | null; bairro: string | null; cidade: string | null;
