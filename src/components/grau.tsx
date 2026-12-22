@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { data, grau, lerGrau, lerValor } from "@/lib/formato";
+import { data, grau, lerGrau, lerValor, resumoGrau } from "@/lib/formato";
 import type { Grau } from "@/lib/tipos";
 import { Campo, Texto } from "./ui";
 
@@ -70,6 +70,9 @@ export function FormGrau({ f, mudar }: { f: GrauEscrito; mudar: (f: GrauEscrito)
     <Campo rotulo="Observações da receita"><Texto valor={f.observacoes ?? ""} mudar={p("observacoes")} /></Campo>
   </div>;
 }
+
+/** Grau em uma linha; se nao couber, quebra entre um olho e outro. */
+export const LinhaGrau = ({ g }: { g: Grau }) => resumoGrau(g).split("  ").map((t) => <span key={t} className="mr-3 inline-block">{t}</span>);
 
 /** Tabela da receita, na mesma disposicao do papel do medico. */
 export function QuadroGrau({ g, origem }: { g: Grau; origem?: string }) {

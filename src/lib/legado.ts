@@ -110,7 +110,8 @@ export function converterLegado(b: { ordens: any[]; clientes: any[] }): Backup {
     const x = {
       id: idFixo(`cli:${c.id}`), nome_receita: txt(c.nomeReceita), nome_contato: txt(c.nomeOS),
       telefone: ok ? normalizarTelefone(c.telefone) : null,
-      observacoes: junta(txt(c.obs), txt([c.endereco, c.bairro, c.cidade].filter(Boolean).join(", ")), !ok && !!txt(c.telefone) && `Telefone sem DDD: ${c.telefone.trim()}`),
+      endereco: txt(c.endereco), bairro: txt(c.bairro), cidade: txt(c.cidade),
+      observacoes: junta(txt(c.obs), !ok && !!txt(c.telefone) && `Telefone sem DDD: ${c.telefone.trim()}`),
       legado_id: String(c.id), origem: c.origem ?? "página antiga", created_at: c.criadoEm ?? new Date().toISOString(),
     };
     s.clientes.push(x); porId.set(c.id, x);

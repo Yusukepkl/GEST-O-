@@ -73,7 +73,14 @@
   .oculos .cheio, .oculos .lentes, .oculos .hastes, .oculos .brilho { opacity: 0; }
   .oculos .lentes { transform: translateY(40px); }
   .oculos .brilho { transform: translateX(-40px); }
-  .oculos[data-pronto="true"] :is(.cheio, .lentes, .hastes, .brilho) { opacity: 1; transform: none; }
+  .oculos:is([data-e="1"], [data-e="2"]) :is(.cheio, .lentes) { opacity: 1; }
+  .oculos[data-e="1"] .lentes { transform: translateY(64px); }
+  .oculos[data-e="2"] .lentes { transform: translateY(20px) rotate(-3deg); }
+  .oculos:is([data-e="3"], [data-e="4"]) :is(.cheio, .lentes, .hastes, .brilho) { opacity: 1; transform: none; }
+
+  /* linha que abre outra tela */
+  .linha { display: flex; width: 100%; min-height: 60px; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--color-linha); text-align: left; }
+  .linha:first-child { border-top: 0; }
 
   .janela { width: min(560px, 100%); max-width: none; max-height: 92dvh; margin: auto auto 0; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); background: #fff; color: var(--color-tinta); border-radius: 26px 26px 0 0; overflow-y: auto; overscroll-behavior: contain; animation: folha .44s cubic-bezier(.32, .72, 0, 1); }
   .janela::backdrop { background: rgb(16 35 30 / .5); }

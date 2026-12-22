@@ -160,6 +160,43 @@ update empresas set ativa = true where nome = 'Ótica Dois';
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
 select pg_temp.ok((select count(*) = 1 from v_ordens where saldo_restante = 50), 'religada, tudo volta como estava');
 reset role;
+-- ---------------------------------------------------------------- cadastro completo e etapa por servico
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c3';
+select abrir_os_unica('00000000-0000-0000-0000-00000000f001', '{"nome_receita":"Neide Sampaio","telefone":"21966665555","previsao_entrega":"2030-01-10","valor_total":100,
+ "itens":[{"descricao":"Multifocal","valor":80},{"descricao":"Ajuste","valor":20}],"cadastro":{"nome_contato":"Dona Neide","endereco":"Rua A, 1","bairro":"Centro","cidade":"Vila","observacoes":"Armação leve"}}') as osc \gset
+select pg_temp.ok((select endereco = 'Rua A, 1' and bairro = 'Centro' and cidade = 'Vila' and nome = 'Neide Sampaio' and nome_contato = 'Dona Neide' and observacoes = 'Armação leve' from v_clientes), 'cadastro completo gravado com a OS');
+select pg_temp.ok(abrir_os_unica('00000000-0000-0000-0000-00000000f001', '{"nome_receita":"X","previsao_entrega":"2030-01-10","valor_total":1}') = :'osc' and (select count(*) = 1 from ordens_servico), 'repetir o pedido nao abre outra OS');
+select abrir_os_unica('00000000-0000-0000-0000-00000000f002', '{"telefone":"21966665555","previsao_entrega":"2030-01-10","valor_total":1,"cadastro":{"endereco":" ","cidade":"Nova"}}') as osd \gset
+select pg_temp.ok((select endereco = 'Rua A, 1' and cidade = 'Nova' from v_clientes), 'campo vazio nao apaga o cadastro');
+select id as i1 from os_itens where os_id = :'osc' and ordem = 0 \gset
+select id as i2 from os_itens where os_id = :'osc' and ordem = 1 \gset
+select pg_temp.ok(mudar_etapa_servico(:'i2', 'pronto') = 'aguardando', 'um servico pronto nao puxa a OS');
+select pg_temp.ok((select status = 'aguardando' from v_ordens where id = :'osc') and (select etapa = 'pronto' from os_itens where id = :'i2'), 'um servico pronto nao puxa a OS');
+select pg_temp.ok(mudar_etapa_servico(:'i1', 'montagem') = 'montagem', 'a OS segue o servico mais atrasado');
+select pg_temp.ok((select etapa is null from os_itens where id = :'i1') and (select etapa = 'pronto' from os_itens where id = :'i2'), 'a OS segue o servico mais atrasado');
+select pg_temp.ok(mudar_etapa_servico(:'i1', 'laboratorio') = 'laboratorio', 'voltar um servico nao mexe no outro');
+select pg_temp.ok((select etapa = 'pronto' from os_itens where id = :'i2'), 'voltar um servico nao mexe no outro');
+select pg_temp.erra(format('select mudar_etapa_servico(%L, %L)', :'i1', 'entregue'), 'inteira', 'servico sozinho nao e entregue');
+select editar_os(:'osc', '{"numero_os":1,"aberta_em":"2026-12-22","previsao_entrega":"2030-01-10","valor_total":100,"itens":[{"descricao":"Multifocal","valor":80},{"descricao":"Ajuste","valor":20,"etapa":"pronto"}]}');
+select pg_temp.ok((select status = 'laboratorio' from v_ordens where id = :'osc') and (select etapa = 'pronto' from os_itens where os_id = :'osc' and ordem = 1), 'editar a OS guarda a etapa de cada servico');
+select editar_os(:'osc', '{"numero_os":1,"aberta_em":"2026-12-22","previsao_entrega":"2030-01-10","valor_total":100,"itens":[{"descricao":"Ajuste","valor":20,"etapa":"pronto"}]}');
+select pg_temp.ok((select status = 'pronto' from v_ordens where id = :'osc'), 'tirar o servico atrasado adianta a OS');
+select mudar_etapa(:'osc', 'aguardando');
+select pg_temp.ok((select bool_and(etapa is null) from os_itens where os_id = :'osc'), 'voltar a OS leva os servicos junto');
+select id as i3 from os_itens where os_id = :'osc' \gset
+select mudar_etapa(:'osc', 'cancelada');
+select pg_temp.erra(format('select mudar_etapa_servico(%L, %L)', :'i3', 'pronto'), 'encerrada', 'OS cancelada nao muda servico');
+select pg_temp.ok((select b -> 'clientes' -> 0 ->> 'endereco' = 'Rua A, 1' from exportar_backup() b), 'endereco vai no backup');
+create temp table bk3 as select exportar_backup() as j;
+reset role;
+delete from app_private.operacoes; delete from os_eventos where os_id in (:'osc', :'osd'); delete from ordens_servico where id in (:'osc', :'osd'); delete from clientes where telefone = '21966665555';
+set role authenticated;
+select importar_dados(j) from bk3;
+select pg_temp.ok((select endereco = 'Rua A, 1' and cidade = 'Nova' from v_clientes), 'endereco volta com o backup');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
+select pg_temp.erra(format('select mudar_etapa_servico(%L, %L)', :'i3', 'pronto'), 'não encontrado', 'nao mexe em servico de outra otica');
+reset role;
 -- toda tabela da API com RLS, e toda tabela de dados com a otica
 select pg_temp.ok(not exists (select 1 from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity), 'RLS ligado em todas as tabelas');
 set role anon;
