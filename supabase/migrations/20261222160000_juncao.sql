@@ -392,6 +392,7 @@ begin
   from jsonb_populate_recordset(null::public.receitas_graus, p -> 'receitas_graus') x
   join pg_temp.de_cliente d on d.de = x.cliente_id
   where x.os_id is null or exists (select 1 from pg_temp.os_nova o where o.id = x.os_id) on conflict do nothing;
+  get diagnostics n = row_count; r := r || jsonb_build_object('receitas_graus', n);
 
   insert into public.pagamentos (id, os_id, cliente_id, valor, forma_pagamento, parcelas, pago_em, observacoes, automatico, legado_id, created_at)
   select x.id, x.os_id, d.para, x.valor, x.forma_pagamento, x.parcelas, x.pago_em, coalesce(x.observacoes, v_vazio), coalesce(x.automatico, false), x.legado_id, coalesce(x.created_at, now())
@@ -406,6 +407,10 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- permissoes
+-- O Supabase libera tudo para quem esta logado; sem isto, uma conta podia se promover a dona.
+revoke all on public.equipe from anon, authenticated;
+grant select, update (nome) on public.equipe to authenticated;
+
 revoke all on public.configuracoes, public.os_eventos, public.v_ordens, public.v_clientes from anon, authenticated;
 grant select on public.configuracoes, public.os_eventos, public.v_ordens, public.v_clientes to authenticated;
 grant update on public.configuracoes to authenticated;
