@@ -1,0 +1,40 @@
+"use client";
+import { useState } from "react";
+import { pagar } from "@/lib/dados";
+import { dinheiro, escreverValor, hoje, lerValor } from "@/lib/formato";
+import { FORMA, type Forma, type Ordem } from "@/lib/tipos";
+import { Campo, Janela, Texto, useAcao, recado } from "./ui";
+
+export function EscolhaForma({ forma, mudar }: { forma: Forma; mudar: (f: Forma) => void }) {
+  return <div role="radiogroup" aria-label="Forma de pagamento" className="flex flex-wrap gap-2">
+    {(Object.keys(FORMA) as Forma[]).map((f) => <button key={f} type="button" role="radio" aria-checked={forma === f}
+      className={`botao min-h-11 px-3 ${forma === f ? "botao-forte" : ""}`} onClick={() => mudar(f)}>{FORMA[f]}</button>)}
+  </div>;
+}
+
+export function JanelaReceber({ o, fechar, feito }: { o: Ordem; fechar: () => void; feito: () => void }) {
+  const [valor, setValor] = useState(escreverValor(o.saldo_restante));
+  const [forma, setForma] = useState<Forma>("pix");
+  const [parcelas, setParcelas] = useState("1");
+  const [dia, setDia] = useState(hoje());
+  const [detalhe, setDetalhe] = useState("");
+  const { ocupado, fazer } = useAcao();
+  const salvar = async () => {
+    const v = lerValor(valor);
+    if (!v) return recado("Informe o valor recebido.");
+    if (await fazer(() => pagar(o.id, v, forma, forma === "credito" ? Number(parcelas) : null, detalhe, dia), "Pagamento registrado.")) feito();
+  };
+  return <Janela titulo="Registrar pagamento" fechar={fechar}>
+    <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
+      <Campo rotulo="Valor recebido (R$)" dica={`Resta ${dinheiro(o.saldo_restante)}`}><Texto inputMode="decimal" valor={valor} mudar={setValor} /></Campo>
+      <EscolhaForma forma={forma} mudar={setForma} />
+      <div className="grid grid-cols-2 gap-3">
+        <Campo rotulo="Data"><Texto type="date" valor={dia} mudar={setDia} max={hoje()} required /></Campo>
+        {forma === "credito" && <Campo rotulo="Parcelas"><select className="entrada" value={parcelas} onChange={(e) => setParcelas(e.target.value)}>
+          {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{i + 1}x</option>)}</select></Campo>}
+      </div>
+      <Campo rotulo="Anotação"><Texto valor={detalhe} mudar={setDetalhe} /></Campo>
+      <button className="botao botao-forte" disabled={ocupado}>Registrar pagamento</button>
+    </form>
+  </Janela>;
+}

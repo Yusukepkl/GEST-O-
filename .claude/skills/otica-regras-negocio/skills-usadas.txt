@@ -1,0 +1,25 @@
+SKILLS DO PROJETO GESTAO DA OTICA
+Lista pedida pelo dono da otica em 22/12/2026. As instaladas ficam em .claude/skills/.
+
+INSTALADAS
+- Supabase Agent Skills (supabase, supabase-postgres-best-practices)
+  https://github.com/supabase/agent-skills
+- SupabaseAuthKit (supabase-authkit)
+  https://github.com/a-barzanti/SupabaseAuthKit
+- Evolution API (int-evolution-api), do Evo Nexus
+  https://github.com/evolution-foundation/evo-nexus/blob/main/.claude/skills/int-evolution-api/SKILL.md
+- WhatsApp Business API, WhatsTeam (whatsteam-setup, whatsteam-messaging, whatsteam-webhooks)
+  https://github.com/whatsteamhq/whatsapp-claude-skills
+  Atencao: funciona pelo servico WhatsTeam, que exige conta propria. O sistema nao depende dele.
+- Superpowers (15 skills de processo)
+  https://github.com/obra/superpowers
+- Claude Skills Archive (nextjs, tailwind-patterns, tanstack-table, zustand-state-management)
+  https://github.com/evolv3ai/claude-skills-archive
+
+SO REFERENCIA (listas de links ou pacotes grandes, sem uso direto aqui)
+- Evo Nexus, repositorio completo: https://github.com/evolution-foundation/evo-nexus
+  E outro sistema inteiro, com licenca propria. So a skill da Evolution API foi trazida.
+- Superpowers Marketplace: https://github.com/obra/superpowers-marketplace
+- Awesome Claude Skills (Travisvn): https://github.com/travisvn/awesome-claude-skills
+- Composio Awesome Claude Skills: https://github.com/ComposioHQ/awesome-claude-skills
+- Topico de sistemas de gestao: https://github.com/topics/project-management-system

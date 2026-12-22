@@ -1,0 +1,10 @@
+node_modules/
+.next/
+*.tsbuildinfo
+next-env.d.ts
+.env.local
+.DS_Store
+# dados de clientes nunca entram neste repositorio
+*backup*.json
+dados-otica*.json
+/dados/

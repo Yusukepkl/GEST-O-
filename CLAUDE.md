@@ -1,0 +1,13 @@
+# Gestão da Ótica
+
+Leia `.claude/skills/otica-regras-negocio/SKILL.md` antes de mexer em tabelas, telas ou automações. Responda em português.
+
+- **Este repositório é público.** Nunca grave aqui dados de clientes, fotos, backups ou chaves secretas. Os dados ficam só no Supabase.
+- Next.js (App Router) em `src/`, banco em `supabase/migrations/`. Mudança no banco é sempre uma migração nova; a primeira já foi aplicada.
+- Toda leitura e gravação passa por `src/lib/dados.ts`. Operação crítica é função SQL (RPC).
+- Funções internas ficam no esquema `privado`. Tabela nova precisa de RLS e de `grant`.
+- `src/lib/legado.ts` converte o backup da página antiga. Os ids são fixos: não mude `idFixo`.
+- Regra da loja: OS entregue conta como paga. A entrega oferece receber o saldo; liberar com saldo é a exceção.
+- Visual: talão azul de papel (`globals.css`). Número da OS em vermelho, carimbo PAGO.
+
+Verificar: `npm run tipos`, `npm test`, `npm run build` e `bash supabase/tests/rodar.sh` (precisa de Postgres 16+).

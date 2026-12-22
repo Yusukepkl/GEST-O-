@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { lerGrau, lerValor, normalizarTelefone, resumoGrau, telefoneValido } from "../src/lib/formato";
+import { converterLegado, lerForma } from "../src/lib/legado";
+import { linkWhatsApp, montarMensagem } from "../src/lib/whatsapp";
+
+test("valores e telefones brasileiros", () => {
+  assert.equal(lerValor("1.250,50"), 1250.5);
+  assert.equal(lerValor("1.250"), 1250);
+  assert.equal(lerValor("350.5"), 350.5);
+  assert.equal(lerValor(""), null);
+  assert.equal(normalizarTelefone("+55 (21) 98888-7777"), "21988887777");
+  assert.ok(!telefoneValido("98888-7777"));
+});
+
+test("graus", () => {
+  assert.equal(lerGrau("-1,25"), -1.25);
+  assert.equal(lerGrau("Plano"), 0);
+  assert.equal(lerGrau("abc"), null);
+  assert.equal(resumoGrau({ od_esf: 0, od_cil: -0.5, od_eixo: 112, oe_esf: 1.5 } as never), "OD Plano -0,50 112°  OE +1,50");
+});
+
+test("mensagens do WhatsApp: saldo so aparece quando existe", () => {
+  const d = { nome: "Helena Prado", loja: "Ótica", os: 7, servico: "", previsao: null, saldo: 0 };
+  assert.equal(montarMensagem("Oi, {nome}! OS {os} pronta.{saldo}", d), "Oi, Helena! OS 7 pronta.");
+  assert.match(montarMensagem("OS {os} pronta.{saldo}", { ...d, saldo: 170 }), /Falta acertar R\$ 170,00/);
+  assert.equal(linkWhatsApp("(21) 98888-7777", "a&b"), "https://wa.me/5521988887777?text=a%26b");
+});
+
+const os = (x: object) => ({ id: "a", os: "10", nomeOS: "Ana", nomeReceita: "", telefone: "", abertura: "2026-12-01", previsao: "", obs: "", servicos: [], receita: null, pagamento: null, clienteId: "c", entregue: false, entregueEm: null, criadoEm: "2026-12-01T12:00:00Z", ...x });
+const cli = { id: "c", nomeOS: "Ana", nomeReceita: "", telefone: "", criadoEm: "2026-12-01T12:00:00Z", receitas: [] };
+const conv = (x: object) => converterLegado({ ordens: [os(x)], clientes: [cli] });
+
+test("importacao da pagina antiga", () => {
+  assert.equal(lerForma("Cartão de débito"), "debito");
+  assert.deepEqual(conv({}), conv({}), "importar de novo gera os mesmos ids");
+  const pg = (x: object) => conv(x).pagamentos.map((p) => [p.valor, p.forma_pagamento]);
+  assert.deepEqual(pg({ pagamento: { total: 350, sinal: 100, resta: 250, forma: "Pix" } }), [[100, "pix"]]);
+  assert.deepEqual(pg({ entregue: true, entregueEm: "2026-12-02T12:00:00Z", pagamento: { total: 350, sinal: 100, resta: 250, forma: "Dinheiro" } }), [[100, "outro"], [250, "dinheiro"]], "entregue conta como paga");
+  assert.deepEqual(pg({ pagamento: { total: 1320, sinal: 0, resta: 0, forma: "Crédito + dinheiro", obs: "R$ 1.120,00 no crédito em 3x e R$ 200,00 em dinheiro." } }), [[1120, "credito"], [200, "dinheiro"]]);
+  const s = conv({ servicos: [{ id: "1", desc: "Lente", status: "PRONTO" }, { id: "2", desc: "Armação", status: "MONTAGEM" }] });
+  assert.equal(s.ordens_servico[0].status, "montagem", "vale a etapa mais atrasada");
+  assert.match(s.ordens_servico[0].observacoes, /Lente \(pronto\)/);
+  assert.match(conv({ telefone: "98888-7777" }).ordens_servico[0].observacoes, /98888-7777/, "telefone sem DDD nao se perde");
+});

@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+/* Visual tirado do talao azul da oficina: papel azul, numero carimbado em vermelho, tinta de caneta. */
+@theme {
+  --color-bancada: #e9edf1;
+  --color-papel: #ffffff;
+  --color-talao: #c3e4ea;
+  --color-talao-claro: #e2f2f5;
+  --color-linha: #8fb9c4;
+  --color-tinta: #16213f;
+  --color-tinta-2: #4c5872;
+  --color-caneta: #2438a6;
+  --color-numero: #b8232c;
+  --color-zap: #0f7a43;
+  --font-sans: var(--font-texto, "Source Sans 3"), system-ui, sans-serif;
+  --font-chapa: var(--font-titulo, "Archivo Black"), "Arial Black", sans-serif;
+}
+
+@layer base {
+  html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+  body { background: var(--color-bancada); color: var(--color-tinta); font-size: 17px; line-height: 1.4; }
+  h1, h2 { font-family: var(--font-chapa); letter-spacing: -0.01em; line-height: 1.15; }
+  h1, h2 { font-weight: 400; }
+  h1 { font-size: 26px; }
+  h2 { font-size: 18px; }
+  button, select, summary, [role="button"] { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .45; }
+  :focus-visible { outline: 3px solid var(--color-caneta); outline-offset: 2px; }
+  input, select, textarea { font: inherit; }
+  .grid > * { min-width: 0; }
+}
+
+@layer components {
+  .folha { background: var(--color-papel); border-radius: 6px; padding: 16px; }
+  .botao { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 8px 18px;
+    border-radius: 6px; font-weight: 700; text-align: center; background: var(--color-papel); color: var(--color-caneta); border: 2px solid var(--color-caneta); }
+  .botao:active { transform: translateY(1px); }
+  .botao-forte { background: var(--color-caneta); color: #fff; }
+  .botao-zap { background: var(--color-zap); border-color: var(--color-zap); color: #fff; }
+  .botao-perigo { border-color: var(--color-numero); color: var(--color-numero); }
+  .elo { color: var(--color-caneta); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
+
+  .campo { display: block; }
+  .campo > span { display: block; font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+  .entrada { width: 100%; min-width: 0; min-height: 48px; padding: 8px 12px; border: 1.5px solid #8b97ab; border-radius: 4px; background: #fff; color: var(--color-tinta); appearance: none; }
+  textarea.entrada { min-height: 88px; }
+  select.entrada { padding-right: 34px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%2316213f' stroke-width='2'%3E%3Cpath d='m1 1 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center; }
+
+  /* o talao: moldura impressa dentro do papel azul, como no pedido fisico */
+  .talao { display: block; position: relative; background: var(--color-talao); padding: 7px; border-radius: 3px; border-top: 3px solid var(--color-numero); }
+  .talao-moldura { border: 1.5px solid var(--color-tinta); border-radius: 9px; overflow: hidden; }
+  .talao-linha { border-top: 1px solid var(--color-linha); padding: 7px 12px; }
+  .numero { font-family: var(--font-chapa); color: var(--color-numero); font-variant-numeric: tabular-nums; letter-spacing: .04em; white-space: nowrap; }
+  .carimbo { font-family: var(--font-chapa); color: var(--color-caneta); border: 2.5px solid currentColor; border-radius: 5px; padding: 0 8px; font-size: 17px; line-height: 1.45; letter-spacing: .06em; transform: rotate(-5deg); opacity: .82; display: inline-block; white-space: nowrap; }
+
+  /* caminho da OS: cada trecho pintado e uma etapa cumprida */
+  .trilho { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+  .trilho i { height: 7px; background: #fff; border: 1.5px solid var(--color-tinta); }
+  .trilho i.feito { background: var(--color-tinta); }
+
+  .janela { width: min(560px, 100%); max-width: none; max-height: 92dvh; margin: auto auto 0; padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); background: #fff; color: var(--color-tinta); border-radius: 12px 12px 0 0; overflow-y: auto; }
+  .janela::backdrop { background: rgb(22 33 63 / .55); }
+  @media (min-width: 640px) { .janela { margin: auto; border-radius: 8px; } }
+}

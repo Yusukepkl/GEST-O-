@@ -1,0 +1,45 @@
+export type Status = "aguardando" | "laboratorio" | "montagem" | "pronto" | "entregue" | "cancelada";
+export type Forma = "pix" | "dinheiro" | "credito" | "debito" | "outro";
+export type TipoItem = "lente" | "armacao" | "servico" | "outro";
+export type Evento = "confirmacao" | "pronto" | "cobranca";
+
+export interface Ordem {
+  id: string; numero_os: number; cliente_id: string; status: Status; nome_na_os: string | null;
+  aberta_em: string; previsao_entrega: string | null; entregue_em: string | null;
+  valor_total: number; observacoes: string | null; created_at: string;
+  cliente_nome: string; telefone: string | null;
+  total_pago: number; saldo_restante: number; atrasada: boolean; resumo: string;
+}
+export interface Item { id?: string; tipo: TipoItem; descricao: string; valor: number }
+export interface Grau {
+  id?: string; cliente_id?: string; os_id?: string | null; data_receita: string | null; medico: string | null;
+  od_esf: number | null; od_cil: number | null; od_eixo: number | null; od_adicao: number | null;
+  od_dnp: number | null; od_altura: number | null; od_prisma: string | null; od_perto: string | null;
+  oe_esf: number | null; oe_cil: number | null; oe_eixo: number | null; oe_adicao: number | null;
+  oe_dnp: number | null; oe_altura: number | null; oe_prisma: string | null; oe_perto: string | null;
+  observacoes: string | null; created_at?: string;
+}
+export interface Pagamento {
+  id: string; os_id: string; cliente_id: string; valor: number; forma_pagamento: Forma;
+  parcelas: number | null; detalhe: string | null; pago_em: string | null; created_at: string;
+}
+export interface Anexo { id: string; os_id: string; storage_path: string; tipo_anexo: "pedido" | "receita" | "outro"; url?: string }
+export interface EventoOS { id: string; de: Status | null; para: Status; created_at: string }
+export interface Cliente {
+  id: string; nome: string; nome_receita: string | null; nome_contato: string | null; telefone: string | null;
+  endereco: string | null; bairro: string | null; cidade: string | null; observacoes: string | null;
+  qtd_os: number; total_gasto: number; saldo_aberto: number; ultima_os: string | null; ultimo_grau: Grau | null;
+}
+export interface Perfil { id: string; nome: string; email: string; papel: "admin" | "operador"; ativo: boolean }
+export interface Config {
+  nome_loja: string; msg_confirmacao: string; msg_pronto: string; msg_cobranca: string; whatsapp_automatico: boolean;
+}
+
+export const FLUXO: Status[] = ["aguardando", "laboratorio", "montagem", "pronto", "entregue"];
+export const ETAPA: Record<Status, string> = {
+  aguardando: "Aguardando", laboratorio: "Laboratório", montagem: "Montagem",
+  pronto: "Pronto", entregue: "Entregue", cancelada: "Cancelada",
+};
+export const FORMA: Record<Forma, string> = {
+  pix: "Pix", dinheiro: "Dinheiro", credito: "Crédito", debito: "Débito", outro: "Outro",
+};
