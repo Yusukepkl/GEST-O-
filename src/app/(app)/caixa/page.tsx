@@ -2,16 +2,18 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Espera, Seta, Valor, recado, useDados } from "@/components/ui";
+import { JanelaZap } from "@/components/zap";
 import { listarOrdens, pagamentosEntre } from "@/lib/dados";
 import { data, dataCurta, dinheiro } from "@/lib/formato";
 import { ANTERIOR, MODOS, colunas, faixa, somar, type Modo } from "@/lib/periodo";
-import { FORMA, type Forma } from "@/lib/tipos";
+import { FORMA, type Forma, type Ordem } from "@/lib/tipos";
 
 const FORMAS = Object.keys(FORMA) as Forma[];
 const PAGINA = 30;
 
 export default function Caixa() {
   const [{ modo, n }, setPeriodo] = useState<{ modo: Modo; n: number }>({ modo: "dia", n: 0 });
+  const [cobrar, setCobrar] = useState<Ordem | null>(null);
   const [todos, setTodos] = useState(false);
   const chave = `${modo}:${n}`;
   const { dados, erro, recarregar } = useDados(async () => {
@@ -21,7 +23,7 @@ export default function Caixa() {
       chave, modo, n, atual, pagos: pagos.filter((p) => p.pago_em >= atual.de), anterior: somar(pagos.filter((p) => p.pago_em < atual.de)),
       devem: ordens.filter((o) => o.saldo_restante > 0).sort((a, b) => b.saldo_restante - a.saldo_restante),
     };
-  }, chave);
+  }, chave, true);
   if (!dados) return <Espera erro={erro} tentar={recarregar} />;
 
   const ir = (m: Modo, k: number) => { setTodos(false); setPeriodo({ modo: m, n: Math.min(0, k) }); };
@@ -82,9 +84,11 @@ export default function Caixa() {
       {pagos.length > visiveis.length && <button className="botao mt-2 w-full" onClick={() => setTodos(true)}>Mostrar os {pagos.length}</button>}
 
       <h2 className="mt-8 mb-2">Para receber: {dinheiro(aReceber)}</h2>
-      {devem.map((o) => <Link key={o.id} href={`/os/${o.id}`} className="flex items-center justify-between gap-3.5 border-t border-linha py-3"><span className="min-w-0"><strong className="block truncate text-[18px]">{o.cliente_nome}</strong>
-        <span className="text-tinta-2">OS {o.numero_os}{o.status === "entregue" && ", já entregue"}</span></span><b className="shrink-0 tabular-nums">{dinheiro(o.saldo_restante)}</b></Link>)}
+      {devem.map((o) => <div key={o.id} className="flex items-center gap-2 border-t border-linha"><Link href={`/os/${o.id}`} className="flex min-w-0 flex-1 items-center justify-between gap-3.5 py-3"><span className="min-w-0"><strong className="block text-[18px] leading-tight [overflow-wrap:anywhere]">{o.cliente_nome}</strong>
+        <span className="text-tinta-2">OS {o.numero_os}{o.status === "entregue" && ", já entregue"}</span></span><b className="shrink-0 tabular-nums">{dinheiro(o.saldo_restante)}</b></Link>
+        {o.telefone && <button className="botao min-h-11 shrink-0 px-3" aria-label={`Lembrar ${o.cliente_nome} do saldo`} onClick={() => setCobrar(o)}>Lembrar</button>}</div>)}
       {!devem.length && <p className="text-tinta-2">Ninguém está devendo.</p>}
     </div>
+    {cobrar && <JanelaZap o={cobrar} inicial="cobranca" fechar={() => setCobrar(null)} />}
   </>;
 }

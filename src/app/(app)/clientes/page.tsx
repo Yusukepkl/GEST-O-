@@ -7,7 +7,7 @@ import { listarClientes } from "@/lib/dados";
 import { data, digitos, dinheiro, normalizar, telefone } from "@/lib/formato";
 
 export default function Clientes() {
-  const { dados, erro, recarregar } = useDados(listarClientes, "clientes");
+  const { dados, erro, recarregar } = useDados(listarClientes, "clientes", true);
   const [busca, setBusca] = useState("");
   if (!dados) return <Espera erro={erro} tentar={recarregar} />;
   const q = normalizar(busca), qd = digitos(busca);

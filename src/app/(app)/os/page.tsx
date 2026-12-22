@@ -18,7 +18,7 @@ const FILTROS: [string, string, (o: Ordem) => boolean][] = [
 const PAGINA = 60;
 
 export default function TodasAsOS() {
-  const { dados, erro, recarregar } = useDados(listarOrdens, "ordens");
+  const { dados, erro, recarregar } = useDados(listarOrdens, "ordens", true);
   const [filtro, setFiltro] = useState("todas");
   const [busca, setBusca] = useState("");
   const [limite, setLimite] = useState(PAGINA);
