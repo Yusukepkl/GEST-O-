@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { DM_Sans } from "next/font/google";
+import { Hanken_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 
-const texto = DM_Sans({ subsets: ["latin"], variable: "--font-texto" });
+const texto = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-texto" });
 
 export const metadata: Metadata = {
   title: "Gestão da Ótica",
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Ótica", statusBarStyle: "default" },
   formatDetection: { telephone: false },
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#f3f6f5" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#f1f5f3" };
 
 export default function Raiz({ children }: { children: ReactNode }) {
   return <html lang="pt-BR" className={texto.variable}><body>{children}</body></html>;

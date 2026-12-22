@@ -58,7 +58,7 @@ export default function Ajustes() {
           <span>Avisar o cliente sozinho quando a OS ficar pronta <span className="block text-tinta-2">Precisa da Evolution API configurada no Supabase.</span></span></label>
         <button className="botao botao-forte" disabled={ocupado}>Salvar ajustes</button>
       </form>
-      <section className="folha"><h2 className="mb-2">Equipe</h2><p>Para entrar, a pessoa cria a conta na tela de login. Depois você libera aqui.</p>
+      <section className="folha"><h2 className="mb-2">Equipe</h2><p>Só e-mails liberados pelo dono do sistema conseguem criar conta.</p>
         {dados.equipe.map((p) => <div key={p.user_id} className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-linha pt-3">
           <span><strong className="block">{p.email}</strong>{p.user_id === eu.user_id ? "Você, dono" : p.ativo ? (p.papel === "dono" ? "Dono" : "Atendente") : "Esperando liberação"}</span>
           {p.user_id !== eu.user_id && <span className="flex gap-4">

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { usePerfil } from "@/components/casca";
 import { FormGrau, QuadroGrau, lerFormGrau, type GrauEscrito } from "@/components/grau";
 import { EditorItens, itemVazio, lerItens } from "@/components/itens";
-import { EscolhaForma, JanelaReceber } from "@/components/receber";
+import { JanelaEntregar, JanelaReceber } from "@/components/receber";
 import { Campo, Espera, Janela, Lente, Texto, prazo, quitada, recado, useAcao, useDados } from "@/components/ui";
 import { JanelaZap } from "@/components/zap";
 import { anexar, apagarPagamento, editarOS, listarClientes, mudarStatus, obterOS, registrarReceita, removerAnexo, trocarCliente, type FichaOS } from "@/lib/dados";
@@ -99,7 +99,7 @@ export default function PaginaOS() {
 
     {janela === "zap" && <JanelaZap o={o} fechar={fechar} />}
     {janela === "receber" && <JanelaReceber o={o} fechar={fechar} feito={pronto} />}
-    {janela === "entregar" && <Entregar resta={o.saldo_restante} ocupado={ocupado} fechar={fechar} receber={(f) => mover("entregue", f)} liberar={() => mover("entregue", null, true)} />}
+    {janela === "entregar" && <JanelaEntregar resta={o.saldo_restante} ocupado={ocupado} fechar={fechar} receber={(f) => mover("entregue", f)} liberar={() => mover("entregue", null, true)} />}
     {janela === "editar" && <Editar ficha={dados} fechar={fechar} feito={pronto} />}
     {janela === "grau" && <NovaReceita salvar={(f) => fazer(async () => {
       const g = lerFormGrau(f); if (!g) throw new Error("Anote pelo menos um grau.");
@@ -114,15 +114,6 @@ export default function PaginaOS() {
       {janela.foto.url ? <a href={janela.foto.url} target="_blank" rel="noopener noreferrer"><img src={janela.foto.url} alt="Foto em tamanho maior" className="w-full rounded" /></a> : <p>O arquivo desta foto ainda não foi enviado. Importe o arquivo com fotos em Ajustes.</p>}
       {dono && <button className="elo mt-2 text-alerta" disabled={ocupado} onClick={() => fazer(async () => { await removerAnexo(janela.foto); await pronto(); }, "Foto removida.")}>Remover foto</button>}</Janela>}
   </div>;
-}
-
-function Entregar({ resta, ocupado, fechar, receber, liberar }: { resta: number; ocupado: boolean; fechar: () => void; receber: (f: Forma) => void; liberar: () => void }) {
-  const [forma, setForma] = useState<Forma>("pix");
-  return <Janela titulo={`Ainda resta ${dinheiro(resta)}`} fechar={fechar}><div className="grid gap-4">
-    <p>Como o cliente pagou o restante?</p><EscolhaForma forma={forma} mudar={setForma} />
-    <button className="botao botao-forte" disabled={ocupado} onClick={() => receber(forma)}>Receber {dinheiro(resta)} e entregar</button>
-    <button className="elo justify-self-center" disabled={ocupado} onClick={liberar}>Entregar com saldo em aberto</button>
-  </div></Janela>;
 }
 
 function NovaReceita({ salvar, ocupado, fechar }: { salvar: (f: GrauEscrito) => void; ocupado: boolean; fechar: () => void }) {
