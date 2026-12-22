@@ -50,7 +50,10 @@ export interface Empresa {
 export interface Contato { contato_nome: string; contato_telefone: string | null }
 export interface Config {
   nome_loja: string; msg_confirmacao: string; msg_pronto: string; msg_cobranca: string; whatsapp_automatico: boolean;
+  logo_path?: string | null; contato_loja?: string;
 }
+/** Como a otica aparece no sistema e no comprovante. O logo vem pronto para mostrar. */
+export interface Marca { nome: string; contato: string; logo: string | null }
 
 export const FLUXO: Status[] = ["aguardando", "laboratorio", "montagem", "pronto", "entregue"];
 export const fluxoDe = (t: TipoOS): Status[] => (t === "conserto" ? ["aguardando", "pronto", "entregue"] : FLUXO);

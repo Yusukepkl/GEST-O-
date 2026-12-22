@@ -277,6 +277,36 @@ set role authenticated;
 select importar_dados(j) from bk4;
 select pg_temp.ok((select count(*) = 2 from v_ordens where tipo = 'conserto'), 'o tipo volta com o backup');
 reset role;
+-- ---------------------------------------------------------------- marca da otica
+select id as e1 from empresas where principal \gset
+select empresa_id as e3 from equipe where user_id = '00000000-0000-0000-0000-0000000000c3' \gset
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c3';
+insert into storage.objects (bucket_id, name) values ('marcas', :'e3' || '/00000000-0000-4000-8000-0000000000aa.png');
+update configuracoes set logo_path = :'e3' || '/00000000-0000-4000-8000-0000000000aa.png', contato_loja = 'Rua A, 1' where empresa_id = :'e3';
+select pg_temp.ok((select logo_path is not null and contato_loja = 'Rua A, 1' from configuracoes), 'dono grava a propria marca');
+select pg_temp.erra(format('update configuracoes set logo_path = %L where empresa_id = %L', :'e1' || '/00000000-0000-4000-8000-0000000000aa.png', :'e3'), 'logo_da_otica', 'logo nao aponta para outra otica');
+select pg_temp.erra(format($$insert into storage.objects (bucket_id, name) values ('marcas', '%s/x.png')$$, :'e1'), 'row-level security', 'nao envia logo para outra otica');
+update configuracoes set nome_loja = 'Invadida', logo_path = null where empresa_id <> :'e3';
+set request.jwt.claim.sub = :'dona';
+select pg_temp.ok((select nome_loja <> 'Invadida' and logo_path is null from configuracoes) and (select count(*) = 0 from storage.objects where bucket_id = 'marcas'), 'uma otica nao ve nem muda a marca da outra');
+delete from storage.objects where bucket_id = 'marcas';
+reset role;
+select pg_temp.ok((select count(*) = 1 from storage.objects where bucket_id = 'marcas'), 'nem apaga o logo da outra');
+update equipe set papel = 'atendente' where user_id = '00000000-0000-0000-0000-0000000000c3';
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c3';
+update configuracoes set logo_path = null; delete from storage.objects where bucket_id = 'marcas';
+select pg_temp.ok((select logo_path is not null from configuracoes) and (select count(*) = 1 from storage.objects where bucket_id = 'marcas'), 'atendente ve a marca, mas nao muda');
+select pg_temp.erra(format($$insert into storage.objects (bucket_id, name) values ('marcas', '%s/y.png')$$, :'e3'), 'row-level security', 'atendente nao envia logo');
+reset role;
+update equipe set papel = 'dono' where user_id = '00000000-0000-0000-0000-0000000000c3';
+update empresas set ativa = false where id = :'e3';
+set role authenticated;
+select pg_temp.ok((select count(*) = 0 from storage.objects) and (select count(*) = 0 from configuracoes), 'otica suspensa nao le o logo');
+reset role;
+update empresas set ativa = true where id = :'e3';
+select pg_temp.ok((select not public from storage.buckets where id = 'marcas'), 'logos fora de endereco publico');
 -- toda tabela da API com RLS, e toda tabela de dados com a otica
 select pg_temp.ok(not exists (select 1 from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity), 'RLS ligado em todas as tabelas');
 set role anon;

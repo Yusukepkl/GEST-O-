@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { montarComprovante } from "../src/lib/comprovante";
+import { areaDoLogo } from "../src/lib/foto";
 import { lerGrau, lerValor, normalizarTelefone, prazoEm, resumoGrau, telefoneValido } from "../src/lib/formato";
 import { converterLegado, lerForma } from "../src/lib/legado";
 import { colunas, diasParado, faixa, fechar, somar } from "../src/lib/periodo";
+import type { Ordem } from "../src/lib/tipos";
 import { linkWhatsApp, montarMensagem } from "../src/lib/whatsapp";
 
 test("valores e telefones brasileiros", () => {
@@ -96,4 +99,30 @@ test("conserto parado: so depois de 3 dias em Aguardando", () => {
   assert.equal(diasParado(o({ aberta_em: "2026-12-19" }), base), 0, "no terceiro dia ainda nao avisa");
   assert.equal(diasParado(o({ status: "pronto" }), base), 0);
   assert.equal(diasParado(o({ tipo: "grau" }), base), 0);
+});
+
+const OS_TESTE: Ordem = { id: "1", numero_os: 513, tipo: "grau", cliente_id: "1", status: "montagem", nome_na_os: null, aberta_em: "2026-12-20", previsao_entrega: "2026-12-28", entregue_em: null,
+  valor_total: 480, observacoes: "nota interna", created_at: "2026-12-20", cliente_nome: "Conceição 😀 Araújo", telefone: "21988887777", total_pago: 200, saldo_restante: 280, atrasada: false, resumo: "" };
+const lerPdf = async (b: Blob) => Buffer.from(await b.arrayBuffer()).toString("latin1");
+
+test("comprovante: valores, sem anotacao interna nem simbolo quebrado", async () => {
+  const marca = { nome: "Ótica Teste", contato: "Rua A, 1", logo: null };
+  const pago = { id: "p", os_id: "1", cliente_id: "1", valor: 200, forma_pagamento: "credito" as const, parcelas: 2, detalhe: "segredo", pago_em: "2026-12-20", created_at: "" };
+  const t = await lerPdf(await montarComprovante({ marca, ordem: OS_TESTE, itens: [{ tipo: "lente", descricao: "Multifocal", valor: 480 }], pagamentos: [pago] }));
+  assert.ok(t.startsWith("%PDF-"));
+  for (const x of ["\u00d3tica Teste", "OS 513", "Multifocal", "Concei\u00e7\u00e3o  Ara\u00fajo", "em 2x", "Falta pagar", "R$ 480,00", "R$ 200,00", "R$ 280,00"]) assert.ok(t.includes(x), x);
+  for (const x of ["nota interna", "segredo"]) assert.ok(!t.includes(x), x);
+  const q = await lerPdf(await montarComprovante({ marca, ordem: { ...OS_TESTE, total_pago: 480, saldo_restante: 0 }, itens: Array.from({ length: 40 }, (_, i) => ({ tipo: "outro" as const, descricao: `Item ${i}`, valor: 12 })), pagamentos: [] }));
+  assert.ok(q.includes("Tudo pago") && !q.includes("Falta pagar") && /folha 2 de \d/.test(q) && q.includes("Item 39"));
+});
+
+test("logo: corta a sobra e reconhece logo claro", () => {
+  const img = (fundo: number[], tinta: number[]) => {
+    const data = new Uint8ClampedArray(10 * 10 * 4);
+    for (let i = 0; i < 100; i++) data.set(i % 10 >= 3 && i % 10 < 7 && i >= 20 && i < 50 ? tinta : fundo, i * 4);
+    return { data, width: 10, height: 10 };
+  };
+  assert.deepEqual(areaDoLogo(img([255, 255, 255, 255], [10, 90, 70, 255])), { x: 3, y: 2, l: 4, a: 3, claro: false });
+  assert.deepEqual(areaDoLogo(img([0, 0, 0, 0], [255, 255, 255, 255])), { x: 3, y: 2, l: 4, a: 3, claro: true });
+  assert.throws(() => areaDoLogo(img([255, 255, 255, 255], [255, 255, 255, 255])), /em branco/);
 });
