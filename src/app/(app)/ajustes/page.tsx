@@ -1,7 +1,8 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { usePerfil } from "@/components/casca";
-import { Campo, Espera, Texto, erroTexto, useAcao, useDados } from "@/components/ui";
+import { Campo, Espera, Seta, Texto, erroTexto, useAcao, useDados } from "@/components/ui";
 import { exportar, importar, listarEquipe, obterConfig, sair, salvarConfig, salvarPerfil } from "@/lib/dados";
 import { hoje } from "@/lib/formato";
 import type { Config } from "@/lib/tipos";
@@ -41,6 +42,7 @@ export default function Ajustes() {
 
   return <div className="mx-auto grid max-w-3xl gap-4">
     <div className="flex items-center justify-between"><h1>Ajustes</h1><button className="elo" onClick={async () => { await sair(); window.location.href = "/entrar"; }}>Sair da conta</button></div>
+    {eu.admin && <Link href="/oticas" className="folha flex items-center justify-between gap-3"><span><strong className="block">Óticas</strong><span className="text-tinta-2">Cadastrar uma ótica, suspender ou liberar o acesso.</span></span><Seta className="size-6 shrink-0 text-marca" /></Link>}
     {!dono && <p className="folha">Só o dono muda os ajustes e baixa o backup.</p>}
     {dono && <>
       <section className="folha grid gap-4"><h2>Backup e importação</h2>
@@ -49,13 +51,13 @@ export default function Ajustes() {
           <label className={`botao ${ocupado ? "opacity-45" : ""}`}>Importar arquivo<input type="file" accept=".json,application/json" className="sr-only" disabled={ocupado} onChange={(e) => { void trazer(e.target.files?.[0]); e.target.value = ""; }} /></label></div>
         <p role="status" className="font-semibold empty:hidden">{passo || resultado}</p>
       </section>
-      <form className="folha grid gap-4" onSubmit={(e) => { e.preventDefault(); void fazer(() => salvarConfig({ nome_loja: c.nome_loja, msg_confirmacao: c.msg_confirmacao, msg_pronto: c.msg_pronto, msg_cobranca: c.msg_cobranca, whatsapp_automatico: c.whatsapp_automatico }), "Ajustes salvos."); }}>
+      <form className="folha grid gap-4" onSubmit={(e) => { e.preventDefault(); void fazer(() => salvarConfig(eu.empresa_id, { nome_loja: c.nome_loja, msg_confirmacao: c.msg_confirmacao, msg_pronto: c.msg_pronto, msg_cobranca: c.msg_cobranca, whatsapp_automatico: c.whatsapp_automatico }), "Ajustes salvos."); }}>
         <h2>Loja e mensagens</h2>
         <Campo rotulo="Nome da loja"><Texto required valor={c.nome_loja} mudar={(v) => setC({ ...c, nome_loja: v })} /></Campo>
         {MSG.map(([k, r]) => <Campo key={k} rotulo={r}><textarea className="entrada" required value={c[k]} onChange={(e) => setC({ ...c, [k]: e.target.value })} /></Campo>)}
         <p className="text-tinta-2">O sistema troca {"{nome}, {loja}, {os}, {servico}, {previsao}, {saldo} e {valor_saldo}"} pelos dados da OS. {"{saldo}"} só aparece quando falta pagar.</p>
-        <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-6 shrink-0 accent-marca" checked={c.whatsapp_automatico} onChange={(e) => setC({ ...c, whatsapp_automatico: e.target.checked })} />
-          <span>Avisar o cliente sozinho quando a OS ficar pronta <span className="block text-tinta-2">Precisa da Evolution API configurada no Supabase.</span></span></label>
+        {eu.whatsapp_liberado && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-6 shrink-0 accent-marca" checked={c.whatsapp_automatico} onChange={(e) => setC({ ...c, whatsapp_automatico: e.target.checked })} />
+          <span>Avisar o cliente sozinho quando a OS ficar pronta <span className="block text-tinta-2">Precisa da Evolution API configurada no Supabase.</span></span></label>}
         <button className="botao botao-forte" disabled={ocupado}>Salvar ajustes</button>
       </form>
       <section className="folha"><h2 className="mb-2">Equipe</h2><p>Só e-mails liberados pelo dono do sistema conseguem criar conta.</p>

@@ -10,6 +10,7 @@ Ordens de serviço, clientes, receitas, caixa e WhatsApp da ótica. Feito para o
 - **Caixa:** fechamento por dia, semana, mês e ano, por forma de pagamento, com quem ainda deve e planilha CSV.
 - **WhatsApp:** mensagem pronta e editável. O aviso automático pela Evolution API é opcional.
 - **Backup:** arquivo único com tudo, inclusive fotos.
+- **Óticas:** cada ótica tem o próprio login e só vê os próprios dados. O dono do sistema cadastra cada uma, suspende e libera o acesso.
 
 Este repositório é público e não guarda dados de clientes. Eles ficam no Supabase, protegidos por login.
 
@@ -17,7 +18,9 @@ Este repositório é público e não guarda dados de clientes. Eles ficam no Sup
 
 1. Importe este repositório no Vercel. O endereço e a chave pública do Supabase já estão no `.env`.
 2. No Supabase, em Authentication, URL Configuration, coloque o endereço do site em **Site URL**. Sem isso, o link de confirmação de e-mail abre o lugar errado.
-3. Abra o site, crie sua conta e confirme o e-mail. Novas pessoas criam a conta e esperam sua liberação em Ajustes.
+3. Abra o site, crie sua conta e confirme o e-mail. Só o e-mail reservado para o dono e os das óticas cadastradas conseguem criar conta.
+4. Em Authentication, Sign In / Providers, Email, deixe **Confirm email** ligado. Sem isso, alguém poderia criar a conta usando o e-mail de outra pessoa.
+5. Em Óticas, grave seu nome e WhatsApp: é o contato que aparece para quem está com o acesso suspenso.
 
 ## Trazer os dados da página antiga
 

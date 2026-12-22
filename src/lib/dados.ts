@@ -1,7 +1,7 @@
 import { hoje } from "./formato";
 import { sb } from "./supabase";
 import { converterLegado, ehLegado, type Backup } from "./legado";
-import type { Anexo, Cliente, Config, EventoOS, Evento, Forma, Grau, Item, Ordem, Pagamento, Perfil, Status } from "./tipos";
+import type { Acesso, Anexo, Cliente, Config, Contato, Empresa, EventoOS, Evento, Forma, Grau, Item, Ordem, Pagamento, Perfil, Status } from "./tipos";
 
 type Resposta<T> = { data: T | null; error: { message: string; code?: string } | null };
 function ok<T>(r: Resposta<T>): T {
@@ -127,19 +127,30 @@ export const pagamentosEntre = async (de: string, ate: string) =>
 
 /* ajustes, equipe e avisos */
 export const obterConfig = async () => ok(await sb.from("configuracoes").select("*").single()) as Config;
-export const salvarConfig = async (c: Partial<Config>) => {
-  const r = ok(await sb.from("configuracoes").update(c).eq("id", 1).select("id")) as unknown[];
+export const salvarConfig = async (empresa: string, c: Partial<Config>) => {
+  const r = ok(await sb.from("configuracoes").update(c).eq("empresa_id", empresa).select("empresa_id")) as unknown[];
   if (!r.length) throw new Error("Só o dono pode mudar os ajustes.");
 };
-export async function meuPerfil(): Promise<Perfil | null> {
-  const { data } = await sb.auth.getUser();
-  return data.user ? (ok(await sb.from("equipe").select("*").eq("user_id", data.user.id).maybeSingle()) as Perfil | null) : null;
-}
+export const meuAcesso = async () => ok(await sb.rpc("meu_acesso")) as Acesso | null;
 export const listarEquipe = async () => ok(await sb.from("equipe").select("*").order("created_at")) as Perfil[];
 export const salvarPerfil = async (p: Perfil) => { ok(await sb.rpc("definir_membro", { p_user_id: p.user_id, p_papel: p.papel, p_ativo: p.ativo })); };
 export const sair = async () => { await sb.auth.signOut(); };
 export const registrarAviso = async (o: Ordem, evento: Evento) => {
   ok(await sb.from("whatsapp_logs").insert({ os_id: o.id, cliente_id: o.cliente_id, telefone: o.telefone, evento: { confirmacao: "confirmacao_os", pronto: "oculos_pronto", cobranca: "cobranca" }[evento], modo: "manual", status_envio: "aberto" }));
+};
+
+/* oticas: so o dono do sistema */
+export const listarEmpresas = async () => ok(await sb.rpc("listar_empresas")) as Empresa[];
+export type CadastroEmpresa = Pick<Empresa, "nome" | "responsavel" | "telefone" | "email">;
+export const cadastrarEmpresa = async (e: CadastroEmpresa) => { ok(await sb.from("empresas").insert(e)); };
+export const salvarEmpresa = async (id: string, e: Partial<CadastroEmpresa & { ativa: boolean }>) => {
+  const r = ok(await sb.from("empresas").update(e).eq("id", id).select("id")) as unknown[];
+  if (!r.length) throw new Error("Só o dono do sistema muda o cadastro das óticas.");
+};
+export const obterContato = async () => ok(await sb.from("plataforma").select("contato_nome,contato_telefone").single()) as Contato;
+export const salvarContato = async (c: Contato) => {
+  const r = ok(await sb.from("plataforma").update(c).eq("id", 1).select("id")) as unknown[];
+  if (!r.length) throw new Error("Só o dono do sistema muda o contato.");
 };
 
 /* backup */
