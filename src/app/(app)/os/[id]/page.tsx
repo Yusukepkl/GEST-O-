@@ -6,12 +6,15 @@ import { usePerfil } from "@/components/casca";
 import { FormGrau, QuadroGrau, lerFormGrau, type GrauEscrito } from "@/components/grau";
 import { EditorItens, itemVazio, lerItens } from "@/components/itens";
 import { JanelaEntregar, JanelaReceber } from "@/components/receber";
-import { Campo, Espera, Janela, Lente, Texto, prazo, quitada, recado, useAcao, useDados } from "@/components/ui";
+import { Campo, Espera, Janela, Oculos, Seta, Texto, Valor, prazo, recado, useAcao, useDados } from "@/components/ui";
 import { JanelaZap } from "@/components/zap";
-import { anexar, apagarPagamento, editarOS, listarClientes, mudarStatus, obterOS, registrarReceita, removerAnexo, trocarCliente, type FichaOS } from "@/lib/dados";
+import { anexar, apagarPagamento, editarOS, listarClientes, mudarEtapaServico, mudarStatus, obterOS, registrarReceita, removerAnexo, trocarCliente, type FichaOS } from "@/lib/dados";
 import { reduzirFoto } from "@/lib/foto";
 import { data, dataHora, dinheiro, escreverValor, lerValor, telefone } from "@/lib/formato";
-import { ETAPA, FLUXO, FORMA, type Anexo, type Forma, type Status } from "@/lib/tipos";
+import { ETAPA, FLUXO, FORMA, etapaDo, type Anexo, type Forma, type Status } from "@/lib/tipos";
+
+const CURTA: Partial<Record<Status, string>> = { aguardando: "Aguarda", laboratorio: "Lab.", montagem: "Monta", pronto: "Pronto", entregue: "Entregue" };
+const PASSO: Partial<Record<Status, string>> = { laboratorio: "Mandar ao laboratório", montagem: "Passar para montagem", pronto: "Marcar como pronto", entregue: "Entregar ao cliente" };
 
 type Aberta = "zap" | "receber" | "entregar" | "editar" | "grau" | "cliente" | "cancelar" | { apagar: string } | { foto: Anexo } | null;
 
@@ -33,67 +36,86 @@ export default function PaginaOS() {
   });
   const enviarFoto = (f: File | undefined, tipo: Anexo["tipo_anexo"]) => f && fazer(async () => { await anexar(o.id, await reduzirFoto(f), tipo); await recarregar(); }, "Foto salva.");
 
-  return <div className="mx-auto max-w-6xl">
-    <Link href="/" className="elo">Oficina</Link>
-    <div className="grid items-start gap-4 lg:grid-cols-[1.1fr_1fr]">
-      <div className="grid gap-4">
-        <section className="folha">
-          <div className="flex items-center gap-4"><Lente status={o.status} tamanho={64} />
-            <div><h1>{ETAPA[o.status]}</h1><span className="text-tinta-2">OS {o.numero_os}, aberta em {data(o.aberta_em)}</span></div></div>
-          <div className="mt-4 border-t border-linha pt-4">
-            <Link href={`/clientes/${o.cliente_id}`} className="text-[21px] font-bold text-marca">{o.cliente_nome}</Link>
-            {o.nome_na_os && o.nome_na_os !== o.cliente_nome && <span className="block text-tinta-2">Na OS: {o.nome_na_os}</span>}
-            <span className="block">{telefone(o.telefone) || "Sem telefone"}</span>
-          </div>
-          <div className="mt-4 border-t border-linha pt-3">
-            {itens.map((i) => <div key={i.id} className="flex justify-between gap-3 py-1"><span>{i.descricao}</span>{i.valor > 0 && <span className="tabular-nums">{dinheiro(i.valor)}</span>}</div>)}
-            {!itens.length && <span className="text-tinta-2">Nenhum serviço anotado</span>}
-          </div>
-          <div className="mt-3 flex flex-wrap items-end justify-between gap-3 border-t border-linha pt-4">
-            <span className={o.atrasada ? "font-semibold text-alerta" : ""}>{prazo(o)}</span>
-            <span className="text-right"><strong className="block text-[22px] leading-tight">{o.valor_total > 0 ? dinheiro(o.valor_total) : "Sem valor"}</strong>
-              {quitada(o) ? <span className="font-semibold text-marca">Pago</span> : o.saldo_restante > 0 && <span className="font-semibold text-alerta">Falta {dinheiro(o.saldo_restante)}</span>}</span>
-          </div>
-        </section>
+  const passarServico = (item: string, etapa: Status) => fazer(async () => {
+    const r = await mudarEtapaServico(o, item, etapa);
+    await recarregar();
+    if (r.aviso || r.status !== o.status) recado(r.aviso ?? `OS em ${ETAPA[r.status]}.`);
+  });
+  const andando = pos >= 0 && pos < 4, recebido = o.valor_total > 0 ? Math.min(1, o.total_pago / o.valor_total) : 0;
 
-        <section className="grid gap-2">
-          {o.status === "cancelada" ? <button className="botao botao-forte" disabled={ocupado} onClick={() => mover("aguardando")}>Reabrir OS</button>
-          : proxima === "entregue" ? <button className="botao botao-forte min-h-14 text-[19px]" disabled={ocupado} onClick={() => (o.saldo_restante > 0 ? setJanela("entregar") : mover("entregue"))}>Entregar ao cliente</button>
-          : proxima && <button className="botao botao-forte min-h-14 text-[19px]" disabled={ocupado} onClick={() => mover(proxima)}>{proxima === "pronto" ? "Marcar como pronto" : `Passar para ${ETAPA[proxima].toLowerCase()}`}</button>}
-          {o.telefone && o.status !== "cancelada" && <button className="botao" onClick={() => setJanela("zap")}>Mensagem no WhatsApp</button>}
-          <div className="flex flex-wrap gap-x-5">
-            {anterior && <button className="elo" disabled={ocupado} onClick={() => mover(anterior)}>{o.status === "entregue" ? "Desfazer entrega" : `Voltar para ${ETAPA[anterior].toLowerCase()}`}</button>}
-            <button className="elo" onClick={() => setJanela("editar")}>Editar OS</button>
-            <button className="elo" onClick={() => setJanela("cliente")}>Trocar cliente</button>
-            {o.status !== "cancelada" && o.status !== "entregue" && <button className="elo text-alerta" onClick={() => setJanela("cancelar")}>Cancelar OS</button>}
-          </div>
-        </section>
-        {o.observacoes && <section className="folha"><h2 className="mb-2">Observações</h2><p className="whitespace-pre-line">{o.observacoes}</p></section>}
+  return <>
+    <header className="cabeca pb-5"><div className="mx-auto max-w-6xl">
+      <div className="flex items-center justify-between"><Link href="/" className="inline-flex min-h-11 items-center font-semibold text-[#d3ebe3]">Oficina</Link><span className="font-semibold text-[#d3ebe3]">OS {o.numero_os}</span></div>
+      <div className="lg:flex lg:items-center lg:gap-12">
+        <Oculos etapa={Math.max(0, pos)} className={`mx-auto mt-1 w-44 shrink-0 lg:mx-0 lg:mb-6 ${pos === 1 ? "mb-7" : pos === 2 ? "mb-2" : "-mb-3"} ${pos < 0 ? "opacity-40" : ""}`} />
+        <div className="min-w-0 flex-1">
+          <h1 className="[overflow-wrap:anywhere]">{o.cliente_nome}</h1>
+          <p className="mt-1 text-[#d3ebe3]">{o.nome_na_os && o.nome_na_os !== o.cliente_nome ? `Na OS: ${o.nome_na_os}. ` : ""}{telefone(o.telefone) || "Sem telefone"}</p>
+          <p className="mt-2 font-bold">{o.atrasada ? <span className="inline-block rounded-lg bg-white px-2.5 py-1 text-alerta">{prazo(o)}</span> : prazo(o)}</p>
+          {pos >= 0 && <ol className="mt-4 grid grid-cols-5 gap-1 text-[13px] text-[#bfe0d5]">{FLUXO.map((s, i) => <li key={s} aria-current={i === pos ? "step" : undefined} className={i === pos ? "font-bold text-white" : ""}>
+            <i className={`mb-1.5 block h-[7px] rounded transition-colors duration-300 ${i <= pos ? "bg-white" : "bg-white/25"}`} />{CURTA[s]}</li>)}</ol>}
+        </div>
       </div>
+    </div></header>
 
+    <div className="mx-auto grid max-w-6xl items-start gap-4 pt-4 lg:grid-cols-2 lg:pt-6">
       <div className="grid gap-4">
-        <section className="folha"><div className="flex items-center justify-between"><h2>Pagamentos</h2>
-          {o.saldo_restante > 0 && <button className="botao" onClick={() => setJanela("receber")}>Receber</button>}</div>
+        <section className="grid gap-2">
+          {o.status === "cancelada" ? <button className="botao botao-forte min-h-14 text-[19px]" disabled={ocupado} onClick={() => mover("aguardando")}>Reabrir OS</button>
+          : proxima && <button className="botao botao-forte min-h-14 text-[19px]" disabled={ocupado} onClick={() => (proxima === "entregue" && o.saldo_restante > 0 ? setJanela("entregar") : mover(proxima))}>{PASSO[proxima]}</button>}
+          <div className="grid grid-cols-2 gap-2 empty:hidden">
+            {o.telefone && o.status !== "cancelada" && <button className={`botao ${anterior ? "" : "col-span-2"}`} onClick={() => setJanela("zap")}>WhatsApp</button>}
+            {anterior && <button className={`botao ${o.telefone ? "" : "col-span-2"}`} disabled={ocupado} onClick={() => mover(anterior)}>{o.status === "entregue" ? "Desfazer entrega" : "Voltar etapa"}</button>}
+          </div>
+        </section>
+
+        <section className="folha">
+          <div className="flex items-end justify-between gap-3"><div><span className="text-tinta-2">{o.saldo_restante > 0 ? "Falta receber" : o.valor_total > 0 ? "Tudo pago" : "Sem valor anotado"}</span>
+            <Valor valor={o.saldo_restante > 0 ? o.saldo_restante : o.valor_total} className="text-[34px] leading-tight font-[750] tracking-tight tabular-nums" /></div>
+            {o.saldo_restante > 0 && <button className="botao" onClick={() => setJanela("receber")}>Receber</button>}</div>
+          {o.valor_total > 0 && <><div className="mt-3 mb-1.5 h-3.5 overflow-hidden rounded-full bg-claro"><i className="block h-full origin-left bg-marca transition-transform duration-700 ease-(--sai)" style={{ transform: `scaleX(${recebido})` }} /></div>
+            <p className="text-tinta-2 tabular-nums">{dinheiro(o.total_pago)} recebidos de {dinheiro(o.valor_total)}</p></>}
           {pagamentos.map((p) => <div key={p.id} className="mt-3 border-t border-linha pt-3">
             <div className="flex justify-between gap-3"><strong>{dinheiro(p.valor)} em {FORMA[p.forma_pagamento].toLowerCase()}{(p.parcelas ?? 0) > 1 && `, ${p.parcelas}x`}</strong><span>{data(p.pago_em)}</span></div>
             {p.detalhe && <p className="whitespace-pre-line text-tinta-2">{p.detalhe}</p>}
             {dono && <button className="elo text-alerta" onClick={() => setJanela({ apagar: p.id })}>Apagar</button>}
           </div>)}
-          {!pagamentos.length && <p className="mt-2 text-tinta-2">{o.valor_total > 0 ? "Nada recebido ainda." : "Para registrar um pagamento, anote antes o valor total em Editar OS."}</p>}
+          {o.valor_total === 0 && <p className="mt-2 text-tinta-2">Para registrar um pagamento, anote antes o valor total em Editar OS.</p>}
         </section>
 
-        <section className="folha"><div className="mb-3 flex items-center justify-between"><h2>Receita</h2><button className="botao" onClick={() => setJanela("grau")}>{graus.length ? "Nova receita" : "Anotar graus"}</button></div>
-          {graus.map((g) => <QuadroGrau key={g.id} g={g} />)}{!graus.length && <p className="text-tinta-2">Nenhum grau anotado nesta OS.</p>}</section>
+        <section className="folha"><h2>Serviços</h2>
+          {itens.map((i) => { const etapa = etapaDo(i, o.status); return <div key={i.id} className="mt-3 border-t border-linha pt-3 first-of-type:border-t-0 first-of-type:pt-0">
+            <div className="flex justify-between gap-3"><strong>{i.descricao}</strong>{i.valor > 0 && <span className="tabular-nums">{dinheiro(i.valor)}</span>}</div>
+            {andando && itens.length > 1 && <div role="group" aria-label={`Etapa de ${i.descricao}`} className="mt-2 grid grid-cols-4 rounded-xl bg-claro p-1">{FLUXO.slice(0, 4).map((s) => <button key={s} aria-pressed={etapa === s} disabled={ocupado} onClick={() => etapa !== s && passarServico(i.id!, s)}
+              className={`min-h-11 rounded-lg text-[15px] font-semibold transition-colors disabled:opacity-100 ${etapa === s ? "bg-marca text-white" : "text-marca"}`}>{CURTA[s]}</button>)}</div>}
+          </div>; })}
+          {!itens.length && <p className="mt-2 text-tinta-2">Nenhum serviço anotado.</p>}
+          {andando && itens.length > 1 && <p className="mt-3 text-[15px] text-tinta-2">A OS acompanha o serviço mais atrasado.</p>}
+          {o.observacoes && <p className="mt-3 border-t border-linha pt-3 whitespace-pre-line">{o.observacoes}</p>}
+        </section>
+      </div>
 
+      <div className="grid gap-4">
         <section className="folha"><h2>Fotos</h2>
-          <div className="my-3 grid grid-cols-3 gap-2">{anexos.map((a) => <button key={a.id} className="aspect-square overflow-hidden rounded bg-bancada" onClick={() => setJanela({ foto: a })}>
+          <div className="my-3 grid grid-cols-3 gap-2 empty:hidden">{anexos.map((a) => <button key={a.id} className="aspect-square overflow-hidden rounded-xl bg-claro" onClick={() => setJanela({ foto: a })}>
             {a.url ? <img src={a.url} alt={`Foto: ${a.tipo_anexo}`} className="size-full object-cover" /> : <span className="p-2 text-[14px]">Foto ainda não enviada</span>}</button>)}</div>
-          <div className="flex flex-wrap gap-2">{([["pedido", "Foto do pedido"], ["receita", "Foto da receita"]] as const).map(([t, r]) => <label key={t} className="botao">{r}
+          <div className="mt-3 flex flex-wrap gap-2">{([["pedido", "Foto do pedido"], ["receita", "Foto da receita"]] as const).map(([t, r]) => <label key={t} className="botao">{r}
             <input type="file" accept="image/*" className="sr-only" disabled={ocupado} onChange={(e) => { void enviarFoto(e.target.files?.[0], t); e.target.value = ""; }} /></label>)}</div>
         </section>
 
-        <details className="folha"><summary className="font-bold">Histórico de etapas</summary>
+        <section className="folha"><div className="mb-3 flex items-center justify-between"><h2>Receita</h2><button className="botao" onClick={() => setJanela("grau")}>{graus.length ? "Nova receita" : "Anotar grau"}</button></div>
+          {graus.map((g) => <QuadroGrau key={g.id} g={g} />)}{!graus.length && <p className="text-tinta-2">Nenhum grau anotado nesta OS.</p>}</section>
+
+        <section className="folha py-1">
+          <Link href={`/clientes/${o.cliente_id}`} className="linha"><span><strong className="block">Cadastro do cliente</strong><span className="text-tinta-2">Endereço, histórico de grau e outras OS</span></span><Seta className="size-5 shrink-0 text-marca" /></Link>
+          <button className="linha" onClick={() => setJanela("editar")}><span><strong className="block">Editar OS</strong><span className="text-tinta-2">Número, serviços, datas, valor e observações</span></span><Seta className="size-5 shrink-0 text-marca" /></button>
+          <button className="linha" onClick={() => setJanela("cliente")}><span><strong className="block">Trocar cliente</strong><span className="text-tinta-2">Quando a OS está no cadastro errado</span></span><Seta className="size-5 shrink-0 text-marca" /></button>
+        </section>
+
+        <details className="folha"><summary className="min-h-11 content-center font-bold">Histórico de etapas</summary>
+          <p className="mt-2 text-tinta-2">Aberta em {data(o.aberta_em)}</p>
           <ol className="mt-2">{eventos.map((e) => <li key={e.id} className="flex justify-between gap-3 border-t border-linha py-2"><span>{ETAPA[e.para]}</span><span className="text-tinta-2">{dataHora(e.created_at)}</span></li>)}</ol></details>
+        {o.status !== "cancelada" && o.status !== "entregue" && <button className="elo justify-self-center text-alerta" onClick={() => setJanela("cancelar")}>Cancelar OS</button>}
       </div>
     </div>
 
@@ -106,14 +128,14 @@ export default function PaginaOS() {
       await registrarReceita(o.cliente_id, o.id, g); await pronto();
     }, "Receita salva.")} ocupado={ocupado} fechar={fechar} />}
     {janela === "cliente" && <TrocarCliente atual={o.cliente_id} fechar={fechar} escolher={(c) => fazer(async () => { await trocarCliente(o.id, c); await pronto(); }, "Cliente trocado.")} />}
-    {janela === "cancelar" && <Janela titulo={`Cancelar a OS ${o.numero_os}?`} fechar={fechar}><p className="mb-4">Ela sai da bancada e do saldo a receber, mas o número e o histórico ficam guardados. Dá para reabrir depois.</p>
+    {janela === "cancelar" && <Janela titulo={`Cancelar a OS ${o.numero_os}?`} fechar={fechar}><p className="mb-4">Ela sai da Oficina e do saldo a receber, mas o número e o histórico ficam guardados. Dá para reabrir depois.</p>
       <button className="botao botao-perigo w-full" disabled={ocupado} onClick={() => mover("cancelada")}>Cancelar OS</button></Janela>}
     {janela && typeof janela === "object" && "apagar" in janela && <Janela titulo="Apagar este pagamento?" fechar={fechar}><p className="mb-4">O valor volta para o saldo da OS. Não dá para desfazer.</p>
       <button className="botao botao-perigo w-full" disabled={ocupado} onClick={() => fazer(async () => { await apagarPagamento(janela.apagar); await pronto(); }, "Pagamento apagado.")}>Apagar pagamento</button></Janela>}
     {janela && typeof janela === "object" && "foto" in janela && <Janela titulo={janela.foto.tipo_anexo === "receita" ? "Receita" : "Pedido"} fechar={fechar}>
       {janela.foto.url ? <a href={janela.foto.url} target="_blank" rel="noopener noreferrer"><img src={janela.foto.url} alt="Foto em tamanho maior" className="w-full rounded" /></a> : <p>O arquivo desta foto ainda não foi enviado. Importe o arquivo com fotos em Ajustes.</p>}
       {dono && <button className="elo mt-2 text-alerta" disabled={ocupado} onClick={() => fazer(async () => { await removerAnexo(janela.foto); await pronto(); }, "Foto removida.")}>Remover foto</button>}</Janela>}
-  </div>;
+  </>;
 }
 
 function NovaReceita({ salvar, ocupado, fechar }: { salvar: (f: GrauEscrito) => void; ocupado: boolean; fechar: () => void }) {
@@ -134,7 +156,7 @@ function TrocarCliente({ atual, fechar, escolher }: { atual: string; fechar: () 
 
 function Editar({ ficha: { ordem: o, itens }, fechar, feito }: { ficha: FichaOS; fechar: () => void; feito: () => void }) {
   const [f, setF] = useState({ numero: String(o.numero_os), nome: o.nome_na_os ?? "", aberta: o.aberta_em, previsao: o.previsao_entrega ?? "", total: escreverValor(o.valor_total), obs: o.observacoes ?? "" });
-  const [lista, setLista] = useState(itens.length ? itens.map((i) => ({ descricao: i.descricao, valor: escreverValor(i.valor) })) : [itemVazio()]);
+  const [lista, setLista] = useState(itens.length ? itens.map((i) => ({ descricao: i.descricao, valor: escreverValor(i.valor), etapa: i.etapa })) : [itemVazio()]);
   const { ocupado, fazer } = useAcao();
   const p = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
   const salvar = async () => {

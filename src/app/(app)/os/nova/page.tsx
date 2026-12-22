@@ -1,8 +1,9 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { CamposCadastro, cadastroVazio } from "@/components/cadastro";
 import { FormGrau, lerFormGrau, type GrauEscrito } from "@/components/grau";
-import { EditorItens, itemVazio, lerItens, somaItens } from "@/components/itens";
+import { EditorItens, ServicosComuns, itemVazio, lerItens, somaItens } from "@/components/itens";
 import { EscolhaForma } from "@/components/receber";
 import { Campo, Texto, recado, useAcao } from "@/components/ui";
 import { abrirOS, anexar, buscarCliente, proximoNumero } from "@/lib/dados";
@@ -19,7 +20,6 @@ export default function NovaOS() {
   const [mudaNumero, setMudaNumero] = useState(false);
   const [tel, setTel] = useState("");
   const [nome, setNome] = useState("");
-  const [nomeReceita, setNomeReceita] = useState("");
   const [achado, setAchado] = useState<Cliente | null>(null);
   const [outro, setOutro] = useState(false);
   const [previsao, setPrevisao] = useState("");
@@ -31,37 +31,42 @@ export default function NovaOS() {
   const [obs, setObs] = useState("");
   const [comGrau, setComGrau] = useState(false);
   const [rx, setRx] = useState<GrauEscrito>({});
-  const [foto, setFoto] = useState<File | null>(null);
+  const [foto, setFoto] = useState<{ arquivo: File; url: string } | null>(null);
+  const [cadastro, setCadastro] = useState<ReturnType<typeof cadastroVazio> | null>(null);
+  const [chave] = useState(() => crypto.randomUUID()); // se a internet cair, tentar de novo nao abre outra OS
   const valorTotal = total ?? escreverValor(somaItens(itens));
 
   useEffect(() => { proximoNumero().then((n) => setNumero((x) => x || String(n)), () => {}); }, []);
   useEffect(() => {
     let vale = true;
-    const curto = digitos(tel).length < 10 && nome.trim().length < 4 && nomeReceita.trim().length < 4;
+    const curto = digitos(tel).length < 10 && nome.trim().length < 4 ;
     const t = setTimeout(() => {
       if (curto) setAchado(null);
-      else buscarCliente(tel, nomeReceita, nome).then((c) => { if (vale) setAchado(c); }, () => {});
+      else buscarCliente(tel, nome, "").then((c) => { if (vale) setAchado(c); }, () => {});
     }, 400);
     return () => { vale = false; clearTimeout(t); };
-  }, [tel, nomeReceita, nome]);
+  }, [tel, nome]);
+  useEffect(() => () => { if (foto) URL.revokeObjectURL(foto.url); }, [foto]);
 
   const salvar = () => fazer(async () => {
     const usar = achado && !outro ? achado : null;
-    if (!usar && !nome.trim() && !nomeReceita.trim()) throw new Error("Informe o nome do cliente.");
+    if (!usar && !nome.trim()) throw new Error("Informe o nome do cliente.");
     if (tel.trim() && !telefoneValido(tel)) throw new Error("Confira o telefone: precisa do DDD.");
     if (!previsao) throw new Error("Escolha a previsão de entrega.");
     const valor = lerValor(valorTotal);
     if (valor === null) throw new Error("Informe o valor total. Se ainda não sabe, coloque 0.");
     const s = lerValor(sinal) ?? 0;
     if (s > valor) throw new Error("O sinal não pode ser maior que o valor total.");
-    const id = await abrirOS({
+    // em quem ja e cliente, so um nome vindo com receita pode virar o nome principal
+    const oficial = !usar || comGrau;
+    const id = await abrirOS(chave, {
       // sem troca manual, quem numera e o banco: duas pessoas abrindo OS juntas nao colidem
       numero_os: mudaNumero && numero ? numero : null, cliente_id: usar?.id ?? null, criar_novo: outro,
-      telefone: tel, nome_contato: nome, nome_receita: comGrau ? nomeReceita : "", previsao_entrega: previsao,
+      telefone: tel, nome_contato: oficial ? "" : nome, nome_receita: oficial ? nome : "", cadastro, previsao_entrega: previsao,
       valor_total: valor, observacoes: obs, itens: lerItens(itens), receita: comGrau ? lerFormGrau(rx) : null, sinal: s ? { valor: s, forma } : null,
     });
     let aviso = "OS aberta.";
-    if (foto) await reduzirFoto(foto).then((b) => anexar(id, b, "pedido")).catch(() => { aviso = "OS aberta, mas a foto não subiu. Anexe de novo por aqui."; });
+    if (foto) await reduzirFoto(foto.arquivo).then((b) => anexar(id, b, "pedido")).catch(() => { aviso = "OS aberta, mas a foto não subiu. Anexe de novo por aqui."; });
     recado(aviso);
     rota.replace(`/os/${id}`);
   });
@@ -73,7 +78,7 @@ export default function NovaOS() {
 
     <section className="folha grid gap-4">
       <Campo rotulo="WhatsApp do cliente"><Texto type="tel" autoComplete="off" valor={tel} mudar={setTel} placeholder="21 98888-7777" /></Campo>
-      <Campo rotulo="Nome"><Texto autoComplete="off" valor={nome} mudar={setNome} /></Campo>
+      <Campo rotulo="Nome do cliente" dica="Se tiver receita, use o nome que está nela."><Texto autoComplete="off" valor={nome} mudar={setNome} /></Campo>
       {achado && <div className="rounded-xl bg-claro p-3" aria-live="polite">
         <span className="block">Já é cliente: <strong>{achado.nome}</strong></span>
         <span className="block text-tinta-2">{[telefone(achado.telefone), `${achado.qtd_os} OS`, resumoGrau(achado.ultimo_grau)].filter(Boolean).join(", ")}</span>
@@ -82,6 +87,7 @@ export default function NovaOS() {
     </section>
 
     <section className="folha grid gap-4"><h2>Serviço</h2>
+      <ServicosComuns itens={itens} mudar={setItens} />
       <EditorItens itens={itens} mudar={setItens} />
       <div className="grid grid-cols-2 gap-3">
         <Campo rotulo="Total (R$)"><Texto inputMode="decimal" valor={valorTotal} mudar={setTotal} placeholder="0,00" /></Campo>
@@ -98,14 +104,17 @@ export default function NovaOS() {
       <Campo rotulo="Ou outra data"><Texto type="date" valor={previsao} mudar={setPrevisao} min={hoje()} /></Campo>
     </section>
 
-    {comGrau && <section className="folha grid gap-4"><h2>Receita</h2>
-      <Campo rotulo="Nome na receita" dica="Vira o nome principal do cadastro."><Texto autoComplete="off" valor={nomeReceita} mudar={setNomeReceita} /></Campo>
+    {comGrau && <section className="folha grid gap-4"><h2>Grau da receita</h2>
       <FormGrau f={rx} mudar={setRx} /></section>}
-    {comObs && <section className="folha"><Campo rotulo="Observações"><textarea className="entrada" value={obs} onChange={(e) => setObs(e.target.value)} /></Campo></section>}
+    {comObs && <section className="folha"><Campo rotulo="Observações da OS"><textarea className="entrada" value={obs} onChange={(e) => setObs(e.target.value)} /></Campo></section>}
+    {cadastro && <section className="folha grid gap-4"><h2>Cadastro completo</h2><CamposCadastro c={cadastro} mudar={setCadastro} /></section>}
+    {foto && <section className="folha flex items-center gap-4"><img src={foto.url} alt="Foto escolhida" className="size-24 shrink-0 rounded-xl object-cover" />
+      <div><h2>Foto do pedido</h2><button type="button" className="elo text-alerta" onClick={() => setFoto(null)}>Tirar foto da OS</button></div></section>}
     <div className="flex flex-wrap gap-2">
-      <label className="botao">{foto ? "Foto escolhida, trocar" : "Foto do pedido"}<input type="file" accept="image/*" className="sr-only" onChange={(e) => setFoto(e.target.files?.[0] ?? null)} /></label>
-      {!comGrau && <button type="button" className="botao" onClick={() => setComGrau(true)}>Graus da receita</button>}
+      <label className="botao">{foto ? "Trocar a foto" : "Foto do pedido"}<input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) setFoto({ arquivo: f, url: URL.createObjectURL(f) }); e.target.value = ""; }} /></label>
+      {!comGrau && <button type="button" className="botao" onClick={() => setComGrau(true)}>Grau da receita</button>}
       {!comObs && <button type="button" className="botao" onClick={() => setComObs(true)}>Observação</button>}
+      {!cadastro && <button type="button" className="botao" onClick={() => setCadastro(cadastroVazio(achado && !outro ? achado : null))}>Cadastro completo</button>}
     </div>
     <button className="botao botao-forte mt-2 min-h-14 text-[19px]" disabled={ocupado}>{ocupado ? "Abrindo OS" : "Abrir OS"}</button>
   </form>;

@@ -18,14 +18,18 @@ export function JanelaReceber({ o, fechar, feito }: { o: Ordem; fechar: () => vo
   const [parcelas, setParcelas] = useState("1");
   const [dia, setDia] = useState(hoje());
   const [detalhe, setDetalhe] = useState("");
+  const [chave] = useState(() => crypto.randomUUID()); // tentar de novo nao registra em dobro
   const { ocupado, fazer } = useAcao();
+  const metade = Math.round(o.saldo_restante / 2);
   const salvar = async () => {
     const v = lerValor(valor);
     if (!v) return recado("Informe o valor recebido.");
-    if (await fazer(() => pagar(o.id, v, forma, forma === "credito" ? Number(parcelas) : null, detalhe, dia), "Pagamento registrado.")) feito();
+    if (await fazer(() => pagar(chave, o.id, v, forma, forma === "credito" ? Number(parcelas) : null, detalhe, dia), "Pagamento registrado.")) feito();
   };
   return <Janela titulo="Registrar pagamento" fechar={fechar}>
     <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
+      {metade > 0 && <div className="flex flex-wrap gap-2">{([["Tudo", o.saldo_restante], ["Metade", metade]] as const).map(([r, v]) => <button key={r} type="button" aria-pressed={lerValor(valor) === v}
+        className={`botao min-h-11 px-4 ${lerValor(valor) === v ? "botao-forte" : ""}`} onClick={() => setValor(escreverValor(v))}>{r}, {dinheiro(v)}</button>)}</div>}
       <Campo rotulo="Valor recebido (R$)" dica={`Resta ${dinheiro(o.saldo_restante)}`}><Texto inputMode="decimal" valor={valor} mudar={setValor} /></Campo>
       <EscolhaForma forma={forma} mudar={setForma} />
       <div className="grid grid-cols-2 gap-3">

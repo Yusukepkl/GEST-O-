@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { dataCurta, dinheiro, hoje } from "@/lib/formato";
-import { ETAPA, FLUXO, type Ordem, type Status } from "@/lib/tipos";
+import type { Ordem } from "@/lib/tipos";
 
 /* recado curto no rodape, com desfazer quando a acao tem volta */
 type Recado = { texto: string; desfazer?: () => void };
@@ -102,17 +102,6 @@ export function Janela({ titulo, fechar, children }: { titulo: string; fechar: (
   </dialog>;
 }
 
-/** Lente que se completa conforme a OS avanca; o numero e a etapa, de 1 a 5. */
-export function Lente({ status, tamanho = 44 }: { status: Status; tamanho?: number }) {
-  const n = FLUXO.indexOf(status) + 1, volta = 2 * Math.PI * 18;
-  return <svg width={tamanho} height={tamanho} viewBox="0 0 44 44" role="img" aria-label={n ? `${ETAPA[status]}, etapa ${n} de 5` : ETAPA[status]} className="shrink-0">
-    <circle cx="22" cy="22" r="18" fill={n === 5 ? "var(--color-marca)" : "#fff"} stroke="var(--color-linha)" strokeWidth="5" />
-    {n > 0 && <circle cx="22" cy="22" r="18" fill="none" stroke="var(--color-marca)" strokeWidth="5" strokeDasharray={`${(volta * n) / 5} ${volta}`} transform="rotate(-90 22 22)" />}
-    {n === 5 ? <path d="m14 22.5 6 6 11-12" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-      : <text x="22" y="27.5" textAnchor="middle" fontSize="16" fontWeight="700" fill="var(--color-tinta)">{n || "×"}</text>}
-  </svg>;
-}
-
 export const quitada = (o: Ordem) => o.valor_total > 0 && o.saldo_restante === 0 && o.status !== "cancelada";
 export function prazo(o: Ordem): string {
   if (o.status === "entregue") return `Entregue em ${dataCurta(o.entregue_em && hoje(new Date(o.entregue_em)))}`;
@@ -143,12 +132,12 @@ export function CartaoOS({ o, semNome, avancar }: { o: Ordem; semNome?: boolean;
 
 const ARO = "M-54-26Q-54-42-36-42L36-42Q55-42 55-24Q55 12 40 29Q28 43 2 43Q-32 43-45 24Q-54 8-54-26Z";
 const LADOS = [[92, 1], [228, -1]] as const;
-/** Oculos que se montam quando a tela abre. */
-export function Oculos({ className }: { className?: string }) {
+/** Oculos que se montam conforme a etapa: 0 so o risco, 1 lentes cortadas, 2 encaixe, 3 e 4 prontos. */
+export function Oculos({ className, etapa = 3 }: { className?: string; etapa?: number }) {
   const [pronto, setPronto] = useState(false);
   useEffect(() => { const t = setTimeout(() => setPronto(true), 150); return () => clearTimeout(t); }, []);
   const aros = LADOS.map(([x, s]) => <g key={x} transform={`translate(${x} 66) scale(${s} 1)`}><path d={ARO} /></g>);
-  return <svg viewBox="0 0 320 172" aria-hidden="true" data-pronto={pronto} className={`oculos ${className ?? ""}`}>
+  return <svg viewBox="0 0 320 172" aria-hidden="true" data-e={pronto ? etapa : 0} className={`oculos ${className ?? ""}`}>
     <defs><linearGradient id="lente" x1="0" y1="0" x2=".7" y2="1"><stop stopColor="#bdf0dd" /><stop offset="1" stopColor="#4fb597" /></linearGradient><clipPath id="aro"><path d={ARO} /></clipPath></defs>
     <g className="hastes" fill="none" stroke="#f4fbf8" strokeWidth="9" strokeLinecap="round"><path d="M35 40 8 26M285 40 312 26" /></g>
     <g className="lentes">{LADOS.map(([x, s]) => <g key={x} transform={`translate(${x} 66) scale(${s} 1)`}><path d={ARO} fill="url(#lente)" /><g clipPath="url(#aro)"><path className="brilho" d="M-34 50 6-50H22L-18 50ZM-8 50 32-50H38L-2 50Z" fill="#fff" opacity=".55" /></g></g>)}</g>

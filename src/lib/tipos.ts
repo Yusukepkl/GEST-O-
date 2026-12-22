@@ -10,7 +10,7 @@ export interface Ordem {
   cliente_nome: string; telefone: string | null;
   total_pago: number; saldo_restante: number; atrasada: boolean; resumo: string;
 }
-export interface Item { id?: string; tipo: TipoItem; descricao: string; valor: number }
+export interface Item { id?: string; tipo: TipoItem; descricao: string; valor: number; etapa?: Status | null }
 export interface Grau {
   id?: string; cliente_id?: string; os_id?: string | null; data_receita: string | null; medico: string | null;
   od_esf: number | null; od_cil: number | null; od_eixo: number | null; od_adicao: number | null;
@@ -27,10 +27,11 @@ export interface Anexo { id: string; os_id: string; storage_path: string; tipo_a
 export interface EventoOS { id: string; de: Status | null; para: Status; created_at: string }
 export interface Cliente {
   id: string; nome: string; nome_receita: string | null; nome_contato: string | null; telefone: string | null;
-  observacoes: string | null;
+  observacoes: string | null; endereco: string | null; bairro: string | null; cidade: string | null;
   qtd_os: number; total_gasto: number; saldo_aberto: number; ultima_os: string | null; ultimo_grau: Grau | null;
 }
 export interface Perfil { user_id: string; nome: string; email: string; papel: "dono" | "atendente"; ativo: boolean; empresa_id: string }
+export interface Cadastro { nome_contato: string; endereco: string; bairro: string; cidade: string; observacoes: string }
 /** Quem entrou, de qual otica e em que situacao. */
 export interface Acesso extends Perfil {
   admin: boolean; empresa_nome: string; empresa_ativa: boolean; whatsapp_liberado: boolean; contato_nome: string; contato_telefone: string | null;
@@ -52,3 +53,5 @@ export const ETAPA: Record<Status, string> = {
 export const FORMA: Record<Forma, string> = {
   pix: "Pix", dinheiro: "Dinheiro", credito: "Crédito", debito: "Débito", outro: "Outro",
 };
+/** Etapa de um servico: a da OS, a nao ser que ele esteja adiante. */
+export const etapaDo = (i: Item, os: Status): Status => (i.etapa && FLUXO.includes(os) && FLUXO.indexOf(i.etapa) > FLUXO.indexOf(os) ? i.etapa : os);

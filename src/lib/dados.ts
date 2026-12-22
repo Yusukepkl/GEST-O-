@@ -1,7 +1,7 @@
 import { hoje } from "./formato";
 import { sb } from "./supabase";
 import { converterLegado, ehLegado, type Backup } from "./legado";
-import type { Acesso, Anexo, Cliente, Config, Contato, Empresa, EventoOS, Evento, Forma, Grau, Item, Ordem, Pagamento, Perfil, Status } from "./tipos";
+import type { Acesso, Anexo, Cadastro, Cliente, Config, Contato, Empresa, EventoOS, Evento, Forma, Grau, Item, Ordem, Pagamento, Perfil, Status } from "./tipos";
 
 type Resposta<T> = { data: T | null; error: { message: string; code?: string } | null };
 function ok<T>(r: Resposta<T>): T {
@@ -52,21 +52,30 @@ async function comLinks(anexos: Anexo[]): Promise<Anexo[]> {
   return anexos.map((a) => ({ ...a, url: data?.find((d) => d.path === a.storage_path)?.signedUrl || undefined }));
 }
 export const proximoNumero = async () => ok(await sb.rpc("proximo_numero_os")) as number;
-export const abrirOS = async (p: object) => ok(await sb.rpc("abrir_os", { p })) as string;
+/** A chave identifica a tentativa: repetir com a mesma chave devolve a mesma OS. */
+export const abrirOS = async (chave: string, p: object) => ok(await sb.rpc("abrir_os_unica", { p_chave: chave, p })) as string;
 export const editarOS = async (id: string, p: object) => { ok(await sb.rpc("editar_os", { p_os: id, p })); };
 export const trocarCliente = async (os: string, cliente: string) => { ok(await sb.rpc("trocar_cliente", { p_os: os, p_cliente: cliente })); };
 
 /** Devolve um recado quando ha algo a dizer sobre o aviso automatico. */
 export async function mudarStatus(id: string, status: Status, receber: Forma | null = null, liberar = false): Promise<string | null> {
   ok(await sb.rpc("mudar_etapa", { p_os: id, p_status: status, p_receber: receber, p_liberar: liberar }));
+  return avisarPronto(id, status);
+}
+/** Muda um servico so; a OS acompanha o mais atrasado. */
+export async function mudarEtapaServico(o: Ordem, item: string, etapa: Status): Promise<{ status: Status; aviso: string | null }> {
+  const status = ok(await sb.rpc("mudar_etapa_servico", { p_item: item, p_etapa: etapa })) as Status;
+  return { status, aviso: status !== o.status ? await avisarPronto(o.id, status) : null };
+}
+async function avisarPronto(id: string, status: Status): Promise<string | null> {
   if (status !== "pronto" || !(await obterConfig()).whatsapp_automatico) return null;
   const { data, error } = await sb.functions.invoke("aviso-pronto", { body: { os_id: id } });
   if (error || data?.status === "erro") return "O aviso automático não saiu. Avise o cliente pelo botão do WhatsApp.";
   if (data?.status === "pendente") return "Não deu para confirmar se o aviso automático saiu. Confira no WhatsApp.";
   return data?.status === "enviado" ? "Cliente avisado no WhatsApp." : null;
 }
-export const pagar = async (os: string, valor: number, forma: Forma, parcelas: number | null, detalhe: string, data: string) => {
-  ok(await sb.rpc("registrar_pagamento", { p_os: os, p_valor: valor, p_forma: forma, p_parcelas: parcelas, p_detalhe: detalhe, p_data: data }));
+export const pagar = async (chave: string, os: string, valor: number, forma: Forma, parcelas: number | null, detalhe: string, data: string) => {
+  ok(await sb.rpc("registrar_pagamento_unico", { p_chave: chave, p_os: os, p_valor: valor, p_forma: forma, p_parcelas: parcelas, p_detalhe: detalhe, p_data: data }));
 };
 export const apagarPagamento = async (id: string) => {
   const r = ok(await sb.from("pagamentos").delete().eq("id", id).select("id")) as unknown[];
@@ -108,11 +117,15 @@ export async function obterCliente(id: string): Promise<FichaCliente> {
     sb.from("pagamentos").select("*").eq("cliente_id", id).order("pago_em", { ascending: false, nullsFirst: false }),
   ]);
   const cliente = ok(c) as Cliente | null;
-  if (!cliente) throw new Error("Este cadastro não existe mais. Ele pode ter sido mesclado com outro.");
+  if (!cliente) throw new Error("Este cadastro foi excluído ou juntado a outro. Na OS, use Trocar cliente para ligar a um cadastro novo.");
   return { cliente: paraCliente(cliente), ordens: ok(o) as Ordem[], graus: (ok(g) as Grau[]).map(paraGrau), pagamentos: (ok(p) as LinhaPagamento[]).map(paraPagamento) };
 }
-export const salvarCliente = async (id: string, c: { telefone: string; nome_receita: string; nome_contato: string; observacoes: string }) => {
+export const salvarCliente = async (id: string, c: Cadastro & { telefone: string; nome_receita: string }) => {
   ok(await sb.from("clientes").update({ ...c, telefone: c.telefone || null }).eq("id", id));
+};
+/** Tira o cadastro da lista. As OS e os pagamentos continuam guardados. */
+export const excluirCliente = async (id: string, volta = false) => {
+  ok(await sb.from("clientes").update({ deleted_at: volta ? null : new Date().toISOString() }).eq("id", id).is("mesclado_em_id", null));
 };
 export const mesclar = async (origem: string, destino: string) => { ok(await sb.rpc("juntar_clientes", { p_origem: origem, p_destino: destino })); };
 

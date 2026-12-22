@@ -1,12 +1,25 @@
 "use client";
 import { adivinharTipo, dinheiro, lerValor } from "@/lib/formato";
-import type { Item } from "@/lib/tipos";
+import type { Item, Status } from "@/lib/tipos";
 
-export interface ItemEscrito { descricao: string; valor: string }
+export interface ItemEscrito { descricao: string; valor: string; etapa?: Status | null }
 export const itemVazio = (): ItemEscrito => ({ descricao: "", valor: "" });
 export const lerItens = (l: ItemEscrito[]): Item[] =>
-  l.filter((i) => i.descricao.trim()).map((i) => ({ descricao: i.descricao, tipo: adivinharTipo(i.descricao), valor: lerValor(i.valor) ?? 0 }));
+  l.filter((i) => i.descricao.trim()).map((i) => ({ descricao: i.descricao, tipo: adivinharTipo(i.descricao), valor: lerValor(i.valor) ?? 0, etapa: i.etapa ?? null }));
 export const somaItens = (l: ItemEscrito[]) => l.reduce((s, i) => s + (lerValor(i.valor) ?? 0), 0);
+
+const COMUNS = ["Visão simples", "Multifocal", "Troca de lentes", "Conserto"];
+/** Os servicos mais pedidos, com um toque. Tocar de novo tira. */
+export function ServicosComuns({ itens, mudar }: { itens: ItemEscrito[]; mudar: (l: ItemEscrito[]) => void }) {
+  const tem = (d: string) => itens.some((i) => i.descricao === d);
+  const tocar = (d: string) => {
+    if (tem(d)) { const l = itens.filter((i) => i.descricao !== d); return mudar(l.length ? l : [itemVazio()]); }
+    const vaga = itens.findIndex((i) => !i.descricao.trim());
+    mudar(vaga < 0 ? [...itens, { ...itemVazio(), descricao: d }] : itens.map((i, n) => (n === vaga ? { ...i, descricao: d } : i)));
+  };
+  return <div className="flex flex-wrap gap-2">{COMUNS.map((d) => <button key={d} type="button" aria-pressed={tem(d)} onClick={() => tocar(d)}
+    className={`botao min-h-11 px-3.5 ${tem(d) ? "botao-forte" : ""}`}>{d}</button>)}</div>;
+}
 
 export function EditorItens({ itens, mudar }: { itens: ItemEscrito[]; mudar: (l: ItemEscrito[]) => void }) {
   const p = (n: number, x: Partial<ItemEscrito>) => mudar(itens.map((i, k) => (k === n ? { ...i, ...x } : i)));
