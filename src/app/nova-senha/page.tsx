@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Campo, Oculos, Texto } from "@/components/ui";
+import { Aviso, FOLHA, Porta, Senha } from "@/components/entrada";
 import { sb } from "@/lib/supabase";
 
 /** Chega aqui pelo link do e-mail, que ja deixa a pessoa entrada, ou por Ajustes. */
@@ -10,10 +10,29 @@ export default function NovaSenha() {
   const [senha, setSenha] = useState("");
   const [aviso, setAviso] = useState("");
   const [ocupado, setOcupado] = useState(false);
-  useEffect(() => { sb.auth.getSession().then(({ data }) => setEmail(data.session?.user.email ?? null), () => setEmail(null)); }, []);
+  // O codigo vem depois do # e so e gasto ao salvar: funciona em qualquer navegador e o antivirus do e-mail nao o consome.
+  const [codigo, setCodigo] = useState("");
+  useEffect(() => {
+    const ler = () => {
+      const c = new URLSearchParams(window.location.hash.slice(1)).get("token_hash");
+      if (c) { history.replaceState(null, "", "/nova-senha"); setCodigo(c); setEmail(""); }
+      return !!c;
+    };
+    if (ler()) return;
+    sb.auth.getSession().then(({ data }) => setEmail(data.session?.user.email ?? null), () => setEmail(null));
+  }, []);
   const salvar = async () => {
     if (senha.length < 8) return setAviso("A senha precisa ter pelo menos 8 caracteres.");
     setOcupado(true); setAviso("");
+    if (codigo) {
+      const { data, error } = await sb.auth.verifyOtp({ type: "recovery", token_hash: codigo });
+      if (error) {
+        setOcupado(false);
+        if (error.status && error.status >= 400 && error.status < 500 && error.status !== 429) return setEmail(null);
+        return setAviso(error.status === 429 ? "Muitas tentativas. Espere alguns minutos." : "Não deu para salvar agora. Confira a internet e tente de novo.");
+      }
+      setCodigo(""); setEmail(data.user?.email ?? "");
+    }
     const { error } = await sb.auth.updateUser({ password: senha });
     if (!error) { window.location.href = "/"; return; }
     setOcupado(false);
@@ -21,16 +40,15 @@ export default function NovaSenha() {
       : /weak|password/i.test(error.message) ? "Essa senha é fraca. Misture letras e números."
       : /session|reauth/i.test(error.message) ? "O acesso venceu. Peça um link novo na tela de entrada." : "Não deu para salvar agora. Confira a internet e tente de novo.");
   };
-  return <main className="grid min-h-dvh content-center justify-items-center gap-7 bg-marca p-4">
-    <Oculos className="w-52" />
-    {email === null ? <section className="folha grid w-full max-w-md gap-4 rounded-[26px] p-6"><h1>Este link não vale mais</h1>
-      <p>Ele vence depois de um tempo, só funciona uma vez e precisa abrir no mesmo navegador em que você pediu.</p><Link href="/entrar" className="botao botao-forte">Pedir outro link</Link></section>
-    : <form className="folha grid w-full max-w-md gap-4 rounded-[26px] p-6" onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
-      <h1 className="mb-1">Nova senha</h1>
+  return <Porta>
+    {email === null ? <section className={FOLHA}><h2>Este link não vale mais</h2>
+      <p>Ele vence depois de um tempo e só funciona uma vez. Peça outro e abra o e-mail mais recente.</p><Link href="/entrar" className="botao botao-forte">Pedir outro link</Link></section>
+    : <form className={FOLHA} onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
+      <h2>Crie sua nova senha</h2>
       <input type="email" autoComplete="username" value={email ?? ""} readOnly hidden />
-      <Campo rotulo="Senha nova" dica="Pelo menos 8 caracteres."><Texto type="password" autoComplete="new-password" required valor={senha} mudar={setSenha} /></Campo>
-      {aviso && <p role="alert" className="font-semibold">{aviso}</p>}
-      <button className="botao botao-forte" disabled={ocupado || !email}>Salvar senha</button>
+      <Senha nova rotulo="Senha nova" valor={senha} mudar={setSenha} />
+      <Aviso texto={aviso} />
+      <button className="botao botao-forte" disabled={ocupado || email === undefined}>{ocupado ? "Salvando…" : "Salvar senha"}</button>
     </form>}
-  </main>;
+  </Porta>;
 }
