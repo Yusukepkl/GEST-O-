@@ -20,6 +20,19 @@
 @keyframes entra { from { opacity: 0; transform: translateY(16px); } }
 @keyframes folha { from { transform: translateY(100%); } }
 
+/* oculos em obra: cada peca tem a sua hora dentro da mesma volta */
+@keyframes obra-peca { 0%, 91% { opacity: 1; } 96%, 100% { opacity: 0; } }
+@keyframes obra-traco { 0% { stroke-dashoffset: 1; opacity: 0; animation-timing-function: step-end; } 1% { stroke-dashoffset: 1; opacity: 1; animation-timing-function: cubic-bezier(.77, 0, .175, 1); } 24%, 100% { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes obra-ponte { 0%, 21% { stroke-dashoffset: 1; opacity: 0; } 22% { stroke-dashoffset: 1; opacity: 1; animation-timing-function: cubic-bezier(.23, 1, .32, 1); } 29%, 100% { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes obra-ponta { 0% { stroke-dashoffset: 0; opacity: 0; } 1% { stroke-dashoffset: 0; opacity: 1; animation-timing-function: cubic-bezier(.77, 0, .175, 1); } 24% { stroke-dashoffset: -1; opacity: 1; } 27%, 100% { stroke-dashoffset: -1; opacity: 0; } }
+@keyframes obra-lente { 0%, 29% { opacity: 0; transform: translateY(-46px) rotate(-5deg); animation-timing-function: cubic-bezier(.23, 1, .32, 1); } 35%, 37% { opacity: 1; transform: translateY(-24px) rotate(-3deg); animation-timing-function: cubic-bezier(.77, 0, .175, 1); } 43%, 100% { opacity: 1; transform: none; } }
+@keyframes obra-lente-2 { 0%, 35% { opacity: 0; transform: translateY(-46px) rotate(5deg); animation-timing-function: cubic-bezier(.23, 1, .32, 1); } 41%, 43% { opacity: 1; transform: translateY(-24px) rotate(3deg); animation-timing-function: cubic-bezier(.77, 0, .175, 1); } 49%, 100% { opacity: 1; transform: none; } }
+@keyframes obra-haste { 0%, 50% { opacity: 0; transform: rotate(var(--gira)) scale(.6); animation-timing-function: cubic-bezier(.23, 1, .32, 1); } 58%, 100% { opacity: 1; transform: none; } }
+@keyframes obra-parafuso { 0%, 57% { opacity: 0; transform: scale(.6) rotate(-300deg); animation-timing-function: cubic-bezier(.23, 1, .32, 1); } 68%, 100% { opacity: 1; transform: none; } }
+@keyframes obra-brilho { 0%, 69% { transform: translateX(-110px); animation-timing-function: cubic-bezier(.77, 0, .175, 1); } 82%, 100% { transform: translateX(110px); } }
+@keyframes obra-reluz { 0% { transform: translateX(-110px); animation-timing-function: cubic-bezier(.77, 0, .175, 1); } 28%, 100% { transform: translateX(110px); } }
+@keyframes obra-chega { from { opacity: 0; transform: scale(.95); filter: blur(3px); } }
+
 @layer base {
   :root { --sai: cubic-bezier(.23, 1, .32, 1); }
   html { color-scheme: light; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
@@ -78,6 +91,46 @@
   .oculos[data-e="1"] .lentes { transform: translateY(64px); }
   .oculos[data-e="2"] .lentes { transform: translateY(20px) rotate(-3deg); }
   .oculos:is([data-e="3"], [data-e="4"]) :is(.cheio, .lentes, .hastes, .brilho) { opacity: 1; transform: none; }
+
+  /* acompanhamento do cliente: verde enquanto faz, limao quando fica pronto (o limao abre a partir do oculos) */
+  body:has(.acompanha) { background: var(--color-marca); }
+  body:has(.acompanha[data-s="pronto"]) { background: #d9f26b; }
+  .acompanha { position: relative; isolation: isolate; display: grid; min-height: 100svh; align-content: center; justify-items: center; gap: 44px; overflow: clip;
+    padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); background: var(--color-marca); color: #fff; transition: color .5s ease; }
+  .acompanha::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #d9f26b; clip-path: circle(0% at 50% 36%); transition: clip-path .9s cubic-bezier(.77, 0, .175, 1); }
+  .acompanha[data-s="pronto"] { color: var(--color-marca-2); }
+  .acompanha[data-s="pronto"]::before { clip-path: circle(150% at 50% 36%); }
+
+  @media (orientation: landscape) and (max-height: 500px) { .acompanha { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; padding-inline: calc(24px + env(safe-area-inset-left)) calc(24px + env(safe-area-inset-right)); }
+    .acompanha h1 { font-size: clamp(28px, 5.4vw, 46px) !important; } }
+
+  /* uma volta de 9s: risca a armacao, encaixa as lentes, abre as hastes, aperta os parafusos, brilha e recomeca */
+  .obra { overflow: visible; --v: 9s; }
+  .obra .risco { opacity: .5; }
+  .obra .traco { stroke-dasharray: 1; }
+  .obra .ponta { stroke: #d9f26b; stroke-dasharray: .001 1; opacity: 0; }
+  .obra .cabeca-parafuso { fill: #d9f26b; }
+  .obra .parafuso { color: var(--color-marca-2); }
+  .obra .brilho { transform: translateX(-110px); }
+  .obra .haste { transform-origin: 35px 40px; }
+  .obra .haste.direita { transform-origin: 285px 40px; }
+  .obra[data-s="espera"] .peca { opacity: 0; }
+  .obra[data-s="encerrado"] { opacity: .45; }
+  .obra[data-s="confeccionando"] .lente { transform: translateY(-14px); } /* parado, para quem pediu menos movimento */
+  .obra[data-s="confeccionando"] .peca { animation: obra-peca var(--v) linear infinite; }
+  .obra[data-s="confeccionando"] .traco { animation: obra-traco var(--v) infinite; }
+  .obra[data-s="confeccionando"] .traco.ponte { animation-name: obra-ponte; }
+  .obra[data-s="confeccionando"] .ponta { animation: obra-ponta var(--v) infinite; }
+  .obra[data-s="confeccionando"] .lente { animation: obra-lente var(--v) infinite; }
+  .obra[data-s="confeccionando"] .lente.direita { animation-name: obra-lente-2; }
+  .obra[data-s="confeccionando"] .haste { animation: obra-haste var(--v) infinite; --gira: 70deg; }
+  .obra[data-s="confeccionando"] .haste.direita { --gira: -70deg; }
+  .obra[data-s="confeccionando"] .parafuso { animation: obra-parafuso var(--v) infinite; }
+  .obra[data-s="confeccionando"] .brilho { animation: obra-brilho var(--v) infinite; }
+  [data-parado] .obra * { animation-play-state: paused !important; }
+  .obra[data-s="pronto"] { animation: obra-chega .7s var(--sai) backwards; }
+  .obra[data-s="pronto"] .risco { opacity: 0; }
+  .obra[data-s="pronto"] .brilho { animation: obra-reluz 4.5s .9s infinite; }
 
   /* linha que abre outra tela */
   .linha { display: flex; width: 100%; min-height: 60px; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--color-linha); text-align: left; }

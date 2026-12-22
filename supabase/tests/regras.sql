@@ -69,7 +69,7 @@ select pg_temp.ok(reservar_aviso_pronto(:'os1') is not null, 'aviso que falhou p
 create temp table bk as select exportar_backup() as j;
 select pg_temp.ok((select (r ->> 'clientes')::int + (r ->> 'ordens_servico')::int + (r ->> 'pagamentos')::int = 0 from (select importar_dados(j) r from bk) x), 'importar o proprio backup nao duplica');
 reset role;
-truncate clientes, ordens_servico, os_itens, receitas_graus, pagamentos, os_anexos, os_eventos, whatsapp_logs;
+truncate clientes, ordens_servico, os_acompanhamentos, os_itens, receitas_graus, pagamentos, os_anexos, os_eventos, whatsapp_logs;
 set role authenticated;
 select pg_temp.ok((select r ->> 'clientes' = '2' and r ->> 'ordens_servico' = '3' and r ->> 'pagamentos' = '1' and r ->> 'receitas_graus' = '1' from (select importar_dados(j) r from bk) x), 'backup restaura num banco vazio');
 
@@ -325,6 +325,40 @@ select pg_temp.erra(format('select definir_mensalidade(%L, null, null)', :'e2'),
 select pg_temp.erra(format('select pagar_mensalidade(%L, %L, 1, %L, %L)', :'e2', :'mes', 'pix', :'hj'), 'Só o dono', 'otica nao se marca como paga');
 select pg_temp.erra(format('select desfazer_mensalidade(%L)', :'pg1'), 'Só o dono', 'otica nao desfaz pagamento');
 select pg_temp.erra(format('select * from app_private.meses_em_aberto(%L)', :'e3'), 'permission denied', 'otica nao consulta os meses de outra');
+reset role;
+-- ---------------------------------------------------------------- acompanhamento pelo cliente
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c3';
+select abrir_os_unica('00000000-0000-0000-0000-00000000f201', '{"nome_receita":"Lia Moura","previsao_entrega":"2030-01-10","valor_total":0,"itens":[{"descricao":"Multifocal"}]}') as aco \gset
+select abrir_os_unica('00000000-0000-0000-0000-00000000f202', '{"nome_receita":"Lia Moura","previsao_entrega":"2030-01-10","valor_total":0,"itens":[{"descricao":"Antirreflexo"}]}') as aco2 \gset
+select codigo_da_os(:'aco') as cod \gset
+select pg_temp.ok(:'cod' ~ '^[A-Za-z0-9]{22}$' and codigo_da_os(:'aco') = :'cod', 'o codigo da OS e sempre o mesmo');
+select pg_temp.ok(codigo_da_os(:'aco2') <> :'cod', 'cada OS tem o seu codigo');
+select pg_temp.erra(format('insert into os_acompanhamentos (os_id, codigo) values (%L, %L)', :'aco', '1'), 'permission denied', 'ninguem escolhe o codigo');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
+select pg_temp.erra(format('select codigo_da_os(%L)', :'aco'), 'não encontrada', 'outra otica nao gera codigo');
+select pg_temp.ok((select count(*) = 0 from os_acompanhamentos where os_id = :'aco'), 'nem ve o codigo');
+set role anon;
+set request.jwt.claim.sub = '';
+select pg_temp.ok(acompanhar_oculos(:'cod') = 'confeccionando', 'visitante com o codigo ve confeccionando');
+select pg_temp.ok(acompanhar_oculos('x') is null and acompanhar_oculos('') is null and acompanhar_oculos(null) is null, 'codigo errado nao diz nada');
+select pg_temp.erra('select * from public.os_acompanhamentos', 'permission denied', 'visitante nao lista os codigos');
+select pg_temp.erra(format('select public.codigo_da_os(%L)', :'aco'), 'permission denied', 'visitante nao gera codigo');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c3';
+select mudar_etapa(:'aco', 'laboratorio');
+select pg_temp.ok(acompanhar_oculos(:'cod') = 'confeccionando', 'laboratorio aparece como confeccionando');
+select mudar_etapa(:'aco', 'montagem');
+select pg_temp.ok(acompanhar_oculos(:'cod') = 'confeccionando', 'montagem aparece como confeccionando');
+select mudar_etapa(:'aco', 'pronto');
+select pg_temp.ok(acompanhar_oculos(:'cod') = 'pronto', 'pronto aparece como pronto');
+select mudar_etapa(:'aco', 'entregue');
+select pg_temp.ok(acompanhar_oculos(:'cod') is null, 'entregue encerra o link');
+select mudar_etapa(:'aco', 'pronto');
+select pg_temp.ok(acompanhar_oculos(:'cod') = 'pronto', 'desfazer a entrega reabre o link');
+select codigo_da_os(:'aco2') as cod2 \gset
+select mudar_etapa(:'aco2', 'cancelada');
+select pg_temp.ok(acompanhar_oculos(:'cod2') is null, 'cancelada encerra o link');
 reset role;
 -- ---------------------------------------------------------------- marca da otica
 select id as e1 from empresas where principal \gset
