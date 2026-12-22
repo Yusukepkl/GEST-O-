@@ -73,12 +73,12 @@ export default function PaginaOS() {
             {o.telefone && o.status !== "cancelada" && <button className={`botao ${anterior ? "" : "col-span-2"}`} onClick={() => setJanela("zap")}>WhatsApp</button>}
             {anterior && <button className={`botao ${o.telefone ? "" : "col-span-2"}`} disabled={ocupado} onClick={() => mover(anterior)}>{o.status === "entregue" ? "Desfazer entrega" : "Voltar etapa"}</button>}
           </div>
-          {o.status !== "cancelada" && <button className="botao" onClick={() => setJanela("comprovante")}>Comprovante em PDF</button>}
+          {o.status !== "cancelada" && <button className="botao" onClick={() => setJanela("comprovante")}>Ver comprovante</button>}
           {o.status === "pronto" && o.telefone && <p className="text-center text-tinta-2">{!avisado ? "Cliente ainda não avisado." : avisado.status_envio === "aberto" ? `Conversa de aviso aberta em ${dataHora(avisado.enviado_em)}.` : avisado.status_envio === "pendente" ? "O aviso automático pode não ter saído. Confira no WhatsApp." : `Cliente avisado em ${dataHora(avisado.enviado_em)}.`}</p>}
         </section>
 
         <section className="folha">
-          <div className="flex items-end justify-between gap-3"><div><span className="text-tinta-2">{o.saldo_restante > 0 ? "Falta receber" : o.valor_total > 0 ? "Tudo pago" : "Sem valor anotado"}</span>
+          <div className="flex flex-wrap items-end justify-between gap-3"><div><span className="text-tinta-2">{o.saldo_restante > 0 ? "Falta receber" : o.valor_total > 0 ? "Tudo pago" : "Sem valor anotado"}</span>
             <Valor valor={o.saldo_restante > 0 ? o.saldo_restante : o.valor_total} className="text-[34px] leading-tight font-[750] tracking-tight tabular-nums" /></div>
             {o.saldo_restante > 0 && <button className="botao" onClick={() => setJanela("receber")}>Receber</button>}</div>
           {o.valor_total > 0 && <><div className="mt-3 mb-1.5 h-3.5 overflow-hidden rounded-full bg-claro"><i className="block h-full origin-left bg-marca transition-transform duration-700 ease-(--sai)" style={{ transform: `scaleX(${recebido})` }} /></div>

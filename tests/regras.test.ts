@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { montarComprovante } from "../src/lib/comprovante";
 import { areaDoLogo } from "../src/lib/foto";
@@ -140,6 +141,12 @@ test("comprovante: valores, sem anotacao interna nem simbolo quebrado", async ()
   for (const x of ["nota interna", "segredo"]) assert.ok(!t.includes(x), x);
   const q = await lerPdf(await montarComprovante({ marca, ordem: { ...OS_TESTE, total_pago: 480, saldo_restante: 0 }, itens: Array.from({ length: 40 }, (_, i) => ({ tipo: "outro" as const, descricao: `Item ${i}`, valor: 12 })), pagamentos: [] }));
   assert.ok(q.includes("Tudo pago") && !q.includes("Falta pagar") && /folha 2 de \d/.test(q) && q.includes("Item 39"));
+});
+
+test("comprovante: usa as letras do site quando elas chegam", async () => {
+  const [normal, bold] = ["texto", "forte"].map((n) => readFileSync(`public/fontes/hanken-${n}.ttf`).toString("base64"));
+  const t = await lerPdf(await montarComprovante({ marca: { nome: "Ótica", contato: "", logo: null }, ordem: OS_TESTE, itens: [], pagamentos: [] }, new Date(), { normal, bold }));
+  assert.ok(t.includes("Hanken"));
 });
 
 test("logo: corta a sobra e reconhece logo claro", () => {

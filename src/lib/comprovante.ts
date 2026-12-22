@@ -4,25 +4,38 @@ import { FORMA, type Item, type Marca, type Ordem, type Pagamento } from "./tipo
 
 export interface DadosComprovante { marca: Marca; ordem: Ordem; itens: Item[]; pagamentos: Pagamento[] }
 
-const TINTA = "#10231e", CINZA = "#52655f", LINHA = "#d5dfdb", VERDE = "#0b5f4d", CLARO = "#e3f1ec", ALERTA = "#b3124f";
+const TINTA = "#10231e", CINZA = "#52655f", LINHA = "#d5dfdb", VERDE = "#0b5f4d", CLARO = "#f1f4f3", ALERTA = "#b3124f";
 const L = 148, A = 210, M = 12, FIM = A - 20; // folha A5, em milimetros
 
 /** A fonte padrao do PDF nao tem emoji nem simbolos raros: eles saem do texto em vez de virar rabisco. */
 const limpo = (t: string) => t.normalize("NFC").replace(/[\u00a0\u202f\t]/g, " ").replace(/\u2212/g, "-").replace(/[^\n\x20-\x7e\u00a1-\u00ff–—‘’“”•…€]/g, "").trim();
 const reais = (n: number) => limpo(dinheiro(n));
 
-/** Comprovante da OS. Montado no proprio aparelho: o arquivo nunca vai para um endereco na internet. */
-export async function montarComprovante(d: DadosComprovante, agora = new Date()): Promise<Blob> {
+/** As letras do site, em arquivos pequenos. Sem elas (rede ruim), sai na fonte padrao do PDF. */
+export interface Letras { normal: string; bold: string }
+let letras: Promise<Letras | null> | null = null;
+export const buscarLetras = () => (letras ??= Promise.all(["texto", "forte"].map(async (n) => {
+  const r = await fetch(`/fontes/hanken-${n}.ttf`);
+  if (!r.ok) throw new Error(String(r.status));
+  let s = "";
+  for (const b of new Uint8Array(await r.arrayBuffer())) s += String.fromCharCode(b);
+  return btoa(s);
+})).then(([normal, bold]) => ({ normal, bold }), () => { letras = null; return null; }));
+
+/** A cor da folha e a do logo de cada otica: o resto fica neutro.
+ * Comprovante da OS. Montado no proprio aparelho: o arquivo nunca vai para um endereco na internet. */
+export async function montarComprovante(d: DadosComprovante, agora = new Date(), l: Letras | null = null): Promise<Blob> {
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ unit: "mm", format: "a5" });
-  desenhar(pdf, d, agora);
+  if (l) for (const peso of ["normal", "bold"] as const) { pdf.addFileToVFS(`${peso}.ttf`, l[peso]); pdf.addFont(`${peso}.ttf`, "Hanken", peso); }
+  desenhar(pdf, d, agora, l ? "Hanken" : "helvetica");
   return pdf.output("blob");
 }
 
-function desenhar(pdf: jsPDF, { marca, ordem: o, itens, pagamentos }: DadosComprovante, agora: Date) {
+function desenhar(pdf: jsPDF, { marca, ordem: o, itens, pagamentos }: DadosComprovante, agora: Date, familia: string) {
   const dir = L - M, larg = L - 2 * M, titulo = `${o.tipo === "conserto" ? "Conserto, OS" : "OS"} ${o.numero_os}`;
   let y = M;
-  const fonte = (tam: number, forte = false, cor = TINTA) => { pdf.setFont("helvetica", forte ? "bold" : "normal"); pdf.setFontSize(tam); pdf.setTextColor(cor); };
+  const fonte = (tam: number, forte = false, cor = TINTA) => { pdf.setFont(familia, forte ? "bold" : "normal"); pdf.setFontSize(tam); pdf.setTextColor(cor); };
   const quebrar = (t: string, l: number) => pdf.splitTextToSize(limpo(t), l) as string[];
   const cabe = (alt: number) => { if (y + alt > FIM) { pdf.addPage(); y = M + 4; } };
   const risco = () => { pdf.setDrawColor(LINHA); pdf.setLineWidth(0.25); pdf.line(M, y, dir, y); };
@@ -56,7 +69,7 @@ function desenhar(pdf: jsPDF, { marca, ordem: o, itens, pagamentos }: DadosCompr
   risco(); y += 9;
 
   // a OS e o cliente
-  fonte(20, true, VERDE); pdf.text(titulo, M, y);
+  fonte(20, true); pdf.text(titulo, M, y);
   fonte(9, false, CINZA); pdf.text("Comprovante", dir, y, { align: "right" });
   y += 5;
   par(o.cliente_nome, "", 12, true);
