@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { usePerfil } from "@/components/casca";
 import { Campo, Espera, Texto, erroTexto, useAcao, useDados } from "@/components/ui";
 import { exportar, importar, listarEquipe, obterConfig, sair, salvarConfig, salvarPerfil } from "@/lib/dados";
@@ -11,11 +11,11 @@ const MSG = [["msg_confirmacao", "Confirmação da OS"], ["msg_pronto", "Óculos
 export default function Ajustes() {
   const eu = usePerfil(), dono = eu.papel === "dono";
   const { dados, erro, recarregar } = useDados(async () => ({ config: await obterConfig(), equipe: await listarEquipe() }), "ajustes");
-  const [c, setC] = useState<Config | null>(null);
+  const [rascunho, setC] = useState<Config | null>(null);
+  const c = rascunho ?? dados?.config;
   const [passo, setPasso] = useState("");
   const [resultado, setResultado] = useState("");
   const { ocupado, fazer } = useAcao();
-  useEffect(() => { if (dados) setC((x) => x ?? dados.config); }, [dados]);
   if (!dados || !c) return <Espera erro={erro} tentar={recarregar} />;
 
   const baixar = () => fazer(async () => {
