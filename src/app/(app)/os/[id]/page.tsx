@@ -20,7 +20,7 @@ export default function PaginaOS() {
   const { dados, erro, recarregar } = useDados(() => obterOS(id), id);
   const [janela, setJanela] = useState<Aberta>(null);
   const { ocupado, fazer } = useAcao();
-  const admin = usePerfil().papel === "admin";
+  const dono = usePerfil().papel === "dono";
   if (!dados) return <Espera erro={erro} tentar={recarregar} />;
   const { ordem: o, itens, graus, pagamentos, anexos, eventos } = dados;
   const fechar = () => setJanela(null);
@@ -75,9 +75,9 @@ export default function PaginaOS() {
         <section className="folha"><div className="flex items-center justify-between"><h2>Pagamentos</h2>
           {o.saldo_restante > 0 && <button className="botao" onClick={() => setJanela("receber")}>Receber</button>}</div>
           {pagamentos.map((p) => <div key={p.id} className="mt-3 border-t border-linha pt-3">
-            <div className="flex justify-between gap-3"><strong>{dinheiro(p.valor)} em {FORMA[p.forma_pagamento].toLowerCase()}{(p.parcelas ?? 0) > 1 && `, ${p.parcelas}x`}</strong><span>{data(p.pago_em) || "Sem data"}</span></div>
+            <div className="flex justify-between gap-3"><strong>{dinheiro(p.valor)} em {FORMA[p.forma_pagamento].toLowerCase()}{(p.parcelas ?? 0) > 1 && `, ${p.parcelas}x`}</strong><span>{data(p.pago_em)}</span></div>
             {p.detalhe && <p className="whitespace-pre-line text-tinta-2">{p.detalhe}</p>}
-            {admin && <button className="elo text-alerta" onClick={() => setJanela({ apagar: p.id })}>Apagar</button>}
+            {dono && <button className="elo text-alerta" onClick={() => setJanela({ apagar: p.id })}>Apagar</button>}
           </div>)}
           {!pagamentos.length && <p className="mt-2 text-tinta-2">{o.valor_total > 0 ? "Nada recebido ainda." : "Para registrar um pagamento, anote antes o valor total em Editar OS."}</p>}
         </section>
@@ -112,7 +112,7 @@ export default function PaginaOS() {
       <button className="botao botao-perigo w-full" disabled={ocupado} onClick={() => fazer(async () => { await apagarPagamento(janela.apagar); await pronto(); }, "Pagamento apagado.")}>Apagar pagamento</button></Janela>}
     {janela && typeof janela === "object" && "foto" in janela && <Janela titulo={janela.foto.tipo_anexo === "receita" ? "Receita" : "Pedido"} fechar={fechar}>
       {janela.foto.url ? <a href={janela.foto.url} target="_blank" rel="noopener noreferrer"><img src={janela.foto.url} alt="Foto em tamanho maior" className="w-full rounded" /></a> : <p>O arquivo desta foto ainda não foi enviado. Importe o arquivo com fotos em Ajustes.</p>}
-      <button className="elo mt-2 text-alerta" disabled={ocupado} onClick={() => fazer(async () => { await removerAnexo(janela.foto); await pronto(); }, "Foto removida.")}>Remover foto</button></Janela>}
+      {dono && <button className="elo mt-2 text-alerta" disabled={ocupado} onClick={() => fazer(async () => { await removerAnexo(janela.foto); await pronto(); }, "Foto removida.")}>Remover foto</button>}</Janela>}
   </div>;
 }
 

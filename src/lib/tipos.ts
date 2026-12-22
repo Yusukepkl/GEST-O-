@@ -21,7 +21,7 @@ export interface Grau {
 }
 export interface Pagamento {
   id: string; os_id: string; cliente_id: string; valor: number; forma_pagamento: Forma;
-  parcelas: number | null; detalhe: string | null; pago_em: string | null; created_at: string;
+  parcelas: number | null; detalhe: string | null; pago_em: string; created_at: string;
 }
 export interface Anexo { id: string; os_id: string; storage_path: string; tipo_anexo: "pedido" | "receita" | "outro"; url?: string }
 export interface EventoOS { id: string; de: Status | null; para: Status; created_at: string }
@@ -30,7 +30,7 @@ export interface Cliente {
   observacoes: string | null;
   qtd_os: number; total_gasto: number; saldo_aberto: number; ultima_os: string | null; ultimo_grau: Grau | null;
 }
-export interface Perfil { id: string; nome: string; email: string; papel: "admin" | "operador"; ativo: boolean }
+export interface Perfil { user_id: string; nome: string; email: string; papel: "dono" | "atendente"; ativo: boolean }
 export interface Config {
   nome_loja: string; msg_confirmacao: string; msg_pronto: string; msg_cobranca: string; whatsapp_automatico: boolean;
 }

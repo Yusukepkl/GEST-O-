@@ -5,7 +5,7 @@ import type { Forma, Status } from "./tipos";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface Backup {
-  formato: "otica-gestao/1"; clientes: any[]; ordens_servico: any[]; os_itens: any[];
+  versao: 1; clientes: any[]; ordens_servico: any[]; os_itens: any[];
   receitas_graus: any[]; pagamentos: any[]; os_anexos: any[]; whatsapp_logs: any[];
   fotos?: Record<string, string>;
 }
@@ -50,10 +50,11 @@ function pagamentosDe(o: any, osId: string, clienteId: string): any[] {
   const pago = total ? total - (o.entregue ? 0 : saldoAntigo(p)) : sinal;
   const formaEscrita = txt(p.forma) && p.forma !== "Não anotada" ? p.forma.trim() : null;
   const parcelas = Number(p.parcelas) || null;
+  const diaPadrao = dia(o.entregueEm) ?? dia(o.abertura) ?? dia(o.criadoEm); // sem data anotada: a da entrega ou a da abertura
   const base = { os_id: osId, cliente_id: clienteId, created_at: o.criadoEm };
   const linhas: any[] = [];
   const add = (valor: number, forma: Forma, detalhe: string | null, em: string | null, parc: number | null) => {
-    if (valor > 0) linhas.push({ id: idFixo(`pg:${o.id}:${linhas.length}`), ...base, valor, forma_pagamento: forma, detalhe, pago_em: em, parcelas: parc });
+    if (valor > 0) linhas.push({ id: idFixo(`pg:${o.id}:${linhas.length}`), ...base, valor, forma_pagamento: forma, observacoes: detalhe, pago_em: `${em ?? diaPadrao}T12:00:00-03:00`, parcelas: parc });
   };
   const partes = /R\$ ?([\d.,]+) no crédito.*?R\$ ?([\d.,]+) em dinheiro/i.exec(p.obs ?? "");
   const num = (s: string) => Number(s.replace(/\./g, "").replace(",", "."));
@@ -88,9 +89,9 @@ function receita(r: any, chave: string, clienteId: string, osId: string | null, 
     id: idFixo(`rx:${chave}`), cliente_id: clienteId, os_id: osId, created_at: criado,
     data_receita: dia(r.data), medico: txt(r.medico),
     od_esf: n(od.esf, "OD esf"), od_cil: n(od.cil, "OD cil"), od_eixo: eixo(od.eixo, "OD eixo"), od_adicao: add,
-    od_prisma: txt(od.pri), od_perto: txt(r.pod),
+    od_prisma: txt(od.pri), perto_od: txt(r.pod),
     oe_esf: n(oe.esf, "OE esf"), oe_cil: n(oe.cil, "OE cil"), oe_eixo: eixo(oe.eixo, "OE eixo"), oe_adicao: add,
-    oe_prisma: txt(oe.pri), oe_perto: txt(r.poe),
+    oe_prisma: txt(oe.pri), perto_oe: txt(r.poe),
   };
   const vazia = Object.entries(saida).every(([k, v]) => v === null || ["id", "cliente_id", "os_id", "created_at"].includes(k));
   if (vazia && !sobras.length && !txt(r.obs)) return null;
@@ -102,7 +103,7 @@ export function ehLegado(b: any): boolean {
 }
 
 export function converterLegado(b: { ordens: any[]; clientes: any[] }): Backup {
-  const s: Backup = { formato: "otica-gestao/1", clientes: [], ordens_servico: [], os_itens: [], receitas_graus: [], pagamentos: [], os_anexos: [], whatsapp_logs: [] };
+  const s: Backup = { versao: 1, clientes: [], ordens_servico: [], os_itens: [], receitas_graus: [], pagamentos: [], os_anexos: [], whatsapp_logs: [] };
   const porId = new Map<string, any>();
   const novoCliente = (c: any) => {
     const ok = telefoneValido(c.telefone ?? "");
@@ -110,7 +111,7 @@ export function converterLegado(b: { ordens: any[]; clientes: any[] }): Backup {
       id: idFixo(`cli:${c.id}`), nome_receita: txt(c.nomeReceita), nome_contato: txt(c.nomeOS),
       telefone: ok ? normalizarTelefone(c.telefone) : null,
       observacoes: junta(txt(c.obs), txt([c.endereco, c.bairro, c.cidade].filter(Boolean).join(", ")), !ok && !!txt(c.telefone) && `Telefone sem DDD: ${c.telefone.trim()}`),
-      dados_origem: { id: c.id, origem: c.origem ?? null }, created_at: c.criadoEm ?? new Date().toISOString(),
+      legado_id: String(c.id), origem: c.origem ?? "página antiga", created_at: c.criadoEm ?? new Date().toISOString(),
     };
     s.clientes.push(x); porId.set(c.id, x);
     for (const r of c.receitas ?? []) {
@@ -124,32 +125,32 @@ export function converterLegado(b: { ordens: any[]; clientes: any[] }): Backup {
   for (const o of b.ordens) {
     const numero = Number(o.os);
     if (!Number.isInteger(numero) || numero <= 0) throw new Error(`O número da OS "${o.os}" não é válido.`);
-    const cli = porId.get(o.clienteId) ?? novoCliente({ ...o, id: `os-${o.id}`, obs: "", receitas: [] });
+    const cli = porId.get(o.clienteId) ?? novoCliente({ ...o, id: `da-os-${o.id}`, obs: "", receitas: [] });
     if (!cli.telefone && telefoneValido(o.telefone ?? "")) cli.telefone = normalizarTelefone(o.telefone);
     const outroTelefone = txt(o.telefone) && normalizarTelefone(o.telefone) !== cli.telefone
       && !(cli.observacoes ?? "").includes(o.telefone.trim()) ? `Telefone na OS: ${o.telefone.trim()}` : null;
     const id = idFixo(`os:${o.id}`), servicos: any[] = o.servicos ?? [];
     const etapas = servicos.map((x) => ETAPAS[x.status] ?? "aguardando");
     const status: Status = o.entregue ? "entregue" : etapas.length ? ORDEM[Math.min(...etapas.map((e) => ORDEM.indexOf(e)))] : "aguardando";
-    const pgs = pagamentosDe({ ...o, criadoEm: o.criadoEm }, id, cli.id);
+    const pgs = pagamentosDe(o, id, cli.id);
     s.pagamentos.push(...pgs);
     // etapas diferentes dentro da mesma OS: vale a mais atrasada, e o detalhe fica anotado
     const misto = !o.entregue && new Set(etapas).size > 1
       && "Etapa de cada serviço na importação: " + servicos.map((x, i) => `${x.desc} (${etapas[i]})`).join(", ");
     s.ordens_servico.push({
       id, numero_os: numero, cliente_id: cli.id, status, nome_na_os: txt(o.nomeOS),
-      aberta_em: dia(o.abertura) ?? dia(o.criadoEm), previsao_entrega: dia(o.previsao),
+      data_abertura: dia(o.abertura) ?? dia(o.criadoEm), previsao_entrega: dia(o.previsao),
       entregue_em: o.entregue ? o.entregueEm ?? o.criadoEm : null, valor_total: Number(o.pagamento?.total) || 0,
       observacoes: junta(txt(o.obs), outroTelefone, misto, !pgs.length && !!txt(o.pagamento?.obs) && `Pagamento: ${o.pagamento.obs.trim()}`),
-      dados_origem: { id: o.id, origem: o.origem ?? null }, created_at: o.criadoEm,
+      legado_id: String(o.id), origem: o.origem ?? "página antiga", created_at: o.criadoEm,
     });
     servicos.forEach((x, i) => {
       const d = txt(x.desc);
-      if (d) s.os_itens.push({ id: idFixo(`it:${o.id}:${x.id ?? i}`), os_id: id, tipo: adivinharTipo(d), descricao: d, valor: 0, posicao: i + 1 });
+      if (d) s.os_itens.push({ id: idFixo(`it:${o.id}:${x.id ?? i}`), os_id: id, tipo: adivinharTipo(d), descricao: d, valor: 0, ordem: i, etapa: etapas[i] });
     });
     const g = receita(o.receita, `os:${o.id}`, cli.id, id, o.criadoEm);
     if (g) s.receitas_graus.push(g);
-    if (o.foto) s.os_anexos.push({ id: idFixo(`ft:${o.foto}`), os_id: id, storage_path: `${id}/${o.foto}.jpg`, tipo_anexo: "pedido", created_at: o.criadoEm });
+    if (o.foto) s.os_anexos.push({ id: idFixo(`ft:${o.foto}`), os_id: id, storage_path: `os/${id}/legado-${o.foto}.jpg`, tipo_anexo: "pedido", created_at: o.criadoEm });
   }
   return s;
 }

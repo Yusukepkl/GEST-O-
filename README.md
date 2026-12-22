@@ -25,7 +25,7 @@ Em Ajustes, toque em **Importar arquivo** e escolha o backup. Também serve o ba
 
 ## Usar outro projeto Supabase
 
-Aplique `supabase/migrations/` em ordem, troque os dois valores do `.env` e publique a função `aviso-pronto`. A primeira conta criada vira administradora; para reservar esse lugar, grave antes o e-mail do dono em `privado.donos`.
+Aplique `supabase/migrations/` em ordem, troque os dois valores do `.env` e publique a função `aviso-pronto`. A primeira conta criada vira a do dono; para reservar esse lugar, grave antes o e-mail do dono em `app_private.donos`.
 
 ## Aviso automático (opcional)
 

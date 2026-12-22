@@ -1,3 +1,4 @@
+import { hoje } from "./formato";
 import { sb } from "./supabase";
 import { converterLegado, ehLegado, type Backup } from "./legado";
 import type { Anexo, Cliente, Config, EventoOS, Evento, Forma, Grau, Item, Ordem, Pagamento, Perfil, Status } from "./tipos";
@@ -20,6 +21,10 @@ async function todas<T>(pagina: (de: number, ate: number) => PromiseLike<Respost
   }
 }
 
+const paraGrau = ({ perto_od, perto_oe, ...g }: Grau & { perto_od?: string; perto_oe?: string }): Grau => ({ ...g, od_perto: perto_od || null, oe_perto: perto_oe || null });
+type LinhaPagamento = Omit<Pagamento, "detalhe"> & { observacoes: string };
+const paraPagamento = <T extends LinhaPagamento>({ observacoes, ...p }: T) => ({ ...p, detalhe: observacoes || null, pago_em: hoje(new Date(p.pago_em)) });
+
 /* ordens */
 export const listarOrdens = () =>
   todas<Ordem>((a, b) => sb.from("v_ordens").select("*").order("numero_os", { ascending: false }).range(a, b));
@@ -28,7 +33,7 @@ export interface FichaOS { ordem: Ordem; itens: Item[]; graus: Grau[]; pagamento
 export async function obterOS(id: string): Promise<FichaOS> {
   const [ordem, itens, graus, pagamentos, anexos, eventos] = await Promise.all([
     sb.from("v_ordens").select("*").eq("id", id).maybeSingle(),
-    sb.from("os_itens").select("*").eq("os_id", id).order("posicao"),
+    sb.from("os_itens").select("*").eq("os_id", id).order("ordem"),
     sb.from("receitas_graus").select("*").eq("os_id", id).order("created_at", { ascending: false }),
     sb.from("pagamentos").select("*").eq("os_id", id).order("created_at"),
     sb.from("os_anexos").select("*").eq("os_id", id).order("created_at"),
@@ -37,7 +42,7 @@ export async function obterOS(id: string): Promise<FichaOS> {
   const o = ok(ordem) as Ordem | null;
   if (!o) throw new Error("Esta OS não foi encontrada.");
   return {
-    ordem: o, itens: ok(itens) as Item[], graus: ok(graus) as Grau[], pagamentos: ok(pagamentos) as Pagamento[],
+    ordem: o, itens: ok(itens) as Item[], graus: (ok(graus) as Grau[]).map(paraGrau), pagamentos: (ok(pagamentos) as LinhaPagamento[]).map(paraPagamento),
     anexos: await comLinks(ok(anexos) as Anexo[]), eventos: ok(eventos) as EventoOS[],
   };
 }
@@ -46,18 +51,18 @@ async function comLinks(anexos: Anexo[]): Promise<Anexo[]> {
   const { data } = await sb.storage.from("anexos").createSignedUrls(anexos.map((a) => a.storage_path), 3600);
   return anexos.map((a) => ({ ...a, url: data?.find((d) => d.path === a.storage_path)?.signedUrl || undefined }));
 }
-export const proximoNumero = async () => ok(await sb.rpc("proximo_numero")) as number;
+export const proximoNumero = async () => ok(await sb.rpc("proximo_numero_os")) as number;
 export const abrirOS = async (p: object) => ok(await sb.rpc("abrir_os", { p })) as string;
 export const editarOS = async (id: string, p: object) => { ok(await sb.rpc("editar_os", { p_os: id, p })); };
 export const trocarCliente = async (os: string, cliente: string) => { ok(await sb.rpc("trocar_cliente", { p_os: os, p_cliente: cliente })); };
 
 /** Devolve um recado quando ha algo a dizer sobre o aviso automatico. */
 export async function mudarStatus(id: string, status: Status, receber: Forma | null = null, liberar = false): Promise<string | null> {
-  ok(await sb.rpc("mudar_status", { p_os: id, p_status: status, p_receber: receber, p_liberar: liberar }));
+  ok(await sb.rpc("mudar_etapa", { p_os: id, p_status: status, p_receber: receber, p_liberar: liberar }));
   if (status !== "pronto" || !(await obterConfig()).whatsapp_automatico) return null;
   const { data, error } = await sb.functions.invoke("aviso-pronto", { body: { os_id: id } });
-  if (error || data?.status === "falhou") return "O aviso automático não saiu. Avise o cliente pelo botão do WhatsApp.";
-  if (data?.status === "incerto") return "Não deu para confirmar se o aviso automático saiu. Confira no WhatsApp.";
+  if (error || data?.status === "erro") return "O aviso automático não saiu. Avise o cliente pelo botão do WhatsApp.";
+  if (data?.status === "pendente") return "Não deu para confirmar se o aviso automático saiu. Confira no WhatsApp.";
   return data?.status === "enviado" ? "Cliente avisado no WhatsApp." : null;
 }
 export const pagar = async (os: string, valor: number, forma: Forma, parcelas: number | null, detalhe: string, data: string) => {
@@ -65,30 +70,34 @@ export const pagar = async (os: string, valor: number, forma: Forma, parcelas: n
 };
 export const apagarPagamento = async (id: string) => {
   const r = ok(await sb.from("pagamentos").delete().eq("id", id).select("id")) as unknown[];
-  if (!r.length) throw new Error("Só o administrador pode apagar pagamentos.");
+  if (!r.length) throw new Error("Só o dono pode apagar pagamentos.");
 };
-export const registrarReceita = async (cliente: string, os: string | null, p: Grau) => {
+export const registrarReceita = async (cliente: string, os: string | null, g: Grau) => {
+  const p = { ...g, perto_od: g.od_perto, perto_oe: g.oe_perto };
   ok(await sb.rpc("registrar_receita", { p_cliente: cliente, p_os: os, p }));
 };
 
 /* fotos */
 export async function anexar(os: string, foto: Blob, tipo: Anexo["tipo_anexo"]) {
-  const caminho = `${os}/${crypto.randomUUID()}.jpg`;
+  const caminho = `os/${os}/${crypto.randomUUID()}.jpg`;
   ok(await sb.storage.from("anexos").upload(caminho, foto, { contentType: "image/jpeg" }));
   const r = await sb.from("os_anexos").insert({ os_id: os, storage_path: caminho, tipo_anexo: tipo });
   if (r.error) { await sb.storage.from("anexos").remove([caminho]); ok(r); }
 }
 export async function removerAnexo(a: Anexo) {
-  ok(await sb.from("os_anexos").delete().eq("id", a.id));
+  const r = ok(await sb.from("os_anexos").delete().eq("id", a.id).select("id")) as unknown[];
+  if (!r.length) throw new Error("Só o dono pode remover fotos.");
   await sb.storage.from("anexos").remove([a.storage_path]);
 }
 
 /* clientes */
+const paraCliente = (c: Cliente): Cliente => ({ ...c, ultimo_grau: c.ultimo_grau && paraGrau(c.ultimo_grau) });
 export const listarClientes = () =>
-  todas<Cliente>((a, b) => sb.from("v_clientes").select("*").order("nome").order("id").range(a, b));
+  todas<Cliente>((a, b) => sb.from("v_clientes").select("*").order("nome").order("id").range(a, b)).then((l) => l.map(paraCliente));
 export async function buscarCliente(telefone: string, nomeReceita: string, nomeContato: string): Promise<Cliente | null> {
   const id = ok(await sb.rpc("buscar_cliente", { p_telefone: telefone, p_nome_receita: nomeReceita, p_nome_contato: nomeContato })) as string | null;
-  return id ? (ok(await sb.from("v_clientes").select("*").eq("id", id).maybeSingle()) as Cliente | null) : null;
+  const c = id ? (ok(await sb.from("v_clientes").select("*").eq("id", id).maybeSingle()) as Cliente | null) : null;
+  return c && paraCliente(c);
 }
 export interface FichaCliente { cliente: Cliente; ordens: Ordem[]; graus: Grau[]; pagamentos: Pagamento[] }
 export async function obterCliente(id: string): Promise<FichaCliente> {
@@ -100,39 +109,42 @@ export async function obterCliente(id: string): Promise<FichaCliente> {
   ]);
   const cliente = ok(c) as Cliente | null;
   if (!cliente) throw new Error("Este cadastro não existe mais. Ele pode ter sido mesclado com outro.");
-  return { cliente, ordens: ok(o) as Ordem[], graus: ok(g) as Grau[], pagamentos: ok(p) as Pagamento[] };
+  return { cliente: paraCliente(cliente), ordens: ok(o) as Ordem[], graus: (ok(g) as Grau[]).map(paraGrau), pagamentos: (ok(p) as LinhaPagamento[]).map(paraPagamento) };
 }
-export const salvarCliente = async (id: string, c: object) => { ok(await sb.from("clientes").update(c).eq("id", id)); };
-export const mesclar = async (origem: string, destino: string) => { ok(await sb.rpc("mesclar_clientes", { p_origem: origem, p_destino: destino })); };
+export const salvarCliente = async (id: string, c: { telefone: string; nome_receita: string; nome_contato: string; observacoes: string }) => {
+  ok(await sb.from("clientes").update({ ...c, telefone: c.telefone || null }).eq("id", id));
+};
+export const mesclar = async (origem: string, destino: string) => { ok(await sb.rpc("juntar_clientes", { p_origem: origem, p_destino: destino })); };
 
 /* caixa */
-export const pagamentosEntre = (de: string, ate: string) =>
-  todas<Pagamento & { ordens_servico: { numero_os: number }; clientes: { nome: string } }>((a, b) =>
-    sb.from("pagamentos").select("*, ordens_servico(numero_os), clientes(nome)").gte("pago_em", de).lt("pago_em", ate)
-      .order("pago_em", { ascending: false }).order("id").range(a, b));
-export const pagamentosSemData = async () =>
-  (ok(await sb.from("pagamentos").select("valor").is("pago_em", null)) as { valor: number }[]).reduce((s, p) => s + p.valor, 0);
+type PagamentoDoCaixa = LinhaPagamento & { ordens_servico: { numero_os: number }; clientes: { nome: string } };
+/** Dias no horario da loja; "ate" fica de fora. */
+export const pagamentosEntre = async (de: string, ate: string) =>
+  (await todas<PagamentoDoCaixa>((a, b) =>
+    sb.from("pagamentos").select("*, ordens_servico(numero_os), clientes(nome)")
+      .gte("pago_em", `${de}T00:00:00-03:00`).lt("pago_em", `${ate}T00:00:00-03:00`)
+      .order("pago_em", { ascending: false }).order("id").range(a, b))).map(paraPagamento);
 
 /* ajustes, equipe e avisos */
 export const obterConfig = async () => ok(await sb.from("configuracoes").select("*").single()) as Config;
 export const salvarConfig = async (c: Partial<Config>) => {
   const r = ok(await sb.from("configuracoes").update(c).eq("id", 1).select("id")) as unknown[];
-  if (!r.length) throw new Error("Só o administrador pode mudar os ajustes.");
+  if (!r.length) throw new Error("Só o dono pode mudar os ajustes.");
 };
 export async function meuPerfil(): Promise<Perfil | null> {
   const { data } = await sb.auth.getUser();
-  return data.user ? (ok(await sb.from("perfis").select("*").eq("id", data.user.id).maybeSingle()) as Perfil | null) : null;
+  return data.user ? (ok(await sb.from("equipe").select("*").eq("user_id", data.user.id).maybeSingle()) as Perfil | null) : null;
 }
-export const listarEquipe = async () => ok(await sb.from("perfis").select("*").order("created_at")) as Perfil[];
-export const salvarPerfil = async (id: string, p: Partial<Perfil>) => { ok(await sb.from("perfis").update(p).eq("id", id)); };
+export const listarEquipe = async () => ok(await sb.from("equipe").select("*").order("created_at")) as Perfil[];
+export const salvarPerfil = async (p: Perfil) => { ok(await sb.rpc("definir_membro", { p_user_id: p.user_id, p_papel: p.papel, p_ativo: p.ativo })); };
 export const sair = async () => { await sb.auth.signOut(); };
 export const registrarAviso = async (o: Ordem, evento: Evento) => {
-  ok(await sb.from("whatsapp_logs").insert({ os_id: o.id, cliente_id: o.cliente_id, telefone: o.telefone, evento, canal: "manual", status_envio: "aberto" }));
+  ok(await sb.from("whatsapp_logs").insert({ os_id: o.id, cliente_id: o.cliente_id, telefone: o.telefone, evento: { confirmacao: "confirmacao_os", pronto: "oculos_pronto", cobranca: "cobranca" }[evento], modo: "manual", status_envio: "aberto" }));
 };
 
 /* backup */
 export async function exportar(passo: (t: string) => void): Promise<Blob> {
-  const b = ok(await sb.rpc("exportar_dados")) as Backup;
+  const b = ok(await sb.rpc("exportar_backup")) as Backup;
   b.fotos = {};
   for (const [i, a] of b.os_anexos.entries()) {
     passo(`Baixando foto ${i + 1} de ${b.os_anexos.length}`);

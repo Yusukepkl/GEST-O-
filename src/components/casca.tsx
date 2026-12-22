@@ -23,7 +23,7 @@ export function Casca({ children }: { children: ReactNode }) {
   const encerrar = async () => { await sair(); window.location.href = "/entrar"; };
   if (!perfil) return <main className="mx-auto max-w-md p-4"><Espera erro={erro} tentar={recarregar} /></main>;
   if (perfil === "sem-perfil" || !perfil.ativo) return <main className="mx-auto grid max-w-md gap-4 p-6 pt-20">
-    <h1>Falta liberar sua conta</h1><p>Peça ao administrador da ótica para liberar seu acesso em Ajustes, na parte Equipe.</p>
+    <h1>Falta liberar sua conta</h1><p>Peça ao dono da ótica para liberar seu acesso em Ajustes, na parte Equipe.</p>
     <button className="botao botao-forte" onClick={() => void recarregar()}>Já fui liberado</button><button className="botao" onClick={encerrar}>Sair</button></main>;
   const ativo = (h: string) => (h === "/" ? caminho === "/" || caminho.startsWith("/os") : caminho.startsWith(h));
   return <ContextoPerfil.Provider value={perfil}>

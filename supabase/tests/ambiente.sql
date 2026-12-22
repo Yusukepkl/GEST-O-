@@ -1,5 +1,6 @@
 -- Imita o minimo do Supabase (auth, storage e papeis) para testar a migracao num Postgres comum.
 do $$ begin create role anon; exception when duplicate_object then null; end $$;
+do $$ begin create role service_role bypassrls; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated; exception when duplicate_object then null; end $$;
 create schema auth; create schema storage;
 create table auth.users (id uuid primary key default gen_random_uuid(), email text);

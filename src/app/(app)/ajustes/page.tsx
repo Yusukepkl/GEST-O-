@@ -9,7 +9,7 @@ import type { Config } from "@/lib/tipos";
 const MSG = [["msg_confirmacao", "Confirmação da OS"], ["msg_pronto", "Óculos prontos"], ["msg_cobranca", "Lembrete de saldo"]] as const;
 
 export default function Ajustes() {
-  const eu = usePerfil(), admin = eu.papel === "admin";
+  const eu = usePerfil(), dono = eu.papel === "dono";
   const { dados, erro, recarregar } = useDados(async () => ({ config: await obterConfig(), equipe: await listarEquipe() }), "ajustes");
   const [c, setC] = useState<Config | null>(null);
   const [passo, setPasso] = useState("");
@@ -41,8 +41,8 @@ export default function Ajustes() {
 
   return <div className="mx-auto grid max-w-3xl gap-4">
     <div className="flex items-center justify-between"><h1>Ajustes</h1><button className="elo" onClick={async () => { await sair(); window.location.href = "/entrar"; }}>Sair da conta</button></div>
-    {!admin && <p className="folha">Só o administrador muda os ajustes e baixa o backup.</p>}
-    {admin && <>
+    {!dono && <p className="folha">Só o dono muda os ajustes e baixa o backup.</p>}
+    {dono && <>
       <section className="folha grid gap-4"><h2>Backup e importação</h2>
         <p>O backup leva tudo: ordens, clientes, receitas, pagamentos e fotos. Para importar, use um backup deste sistema ou o da página antiga; importar de novo não duplica.</p>
         <div className="flex flex-wrap gap-2"><button className="botao botao-forte" disabled={ocupado} onClick={baixar}>Baixar backup</button>
@@ -59,11 +59,11 @@ export default function Ajustes() {
         <button className="botao botao-forte" disabled={ocupado}>Salvar ajustes</button>
       </form>
       <section className="folha"><h2 className="mb-2">Equipe</h2><p>Para entrar, a pessoa cria a conta na tela de login. Depois você libera aqui.</p>
-        {dados.equipe.map((p) => <div key={p.id} className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-linha pt-3">
-          <span><strong className="block">{p.email}</strong>{p.id === eu.id ? "Você, administrador" : p.ativo ? (p.papel === "admin" ? "Administrador" : "Operador") : "Esperando liberação"}</span>
-          {p.id !== eu.id && <span className="flex gap-4">
-            {p.ativo && <button className="elo" disabled={ocupado} onClick={() => fazer(async () => { await salvarPerfil(p.id, { papel: p.papel === "admin" ? "operador" : "admin" }); await recarregar(); })}>{p.papel === "admin" ? "Tornar operador" : "Tornar administrador"}</button>}
-            <button className={p.ativo ? "elo text-alerta" : "botao"} disabled={ocupado} onClick={() => fazer(async () => { await salvarPerfil(p.id, { ativo: !p.ativo }); await recarregar(); }, p.ativo ? "Acesso bloqueado." : "Acesso liberado.")}>{p.ativo ? "Bloquear" : "Liberar"}</button></span>}
+        {dados.equipe.map((p) => <div key={p.user_id} className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-linha pt-3">
+          <span><strong className="block">{p.email}</strong>{p.user_id === eu.user_id ? "Você, dono" : p.ativo ? (p.papel === "dono" ? "Dono" : "Atendente") : "Esperando liberação"}</span>
+          {p.user_id !== eu.user_id && <span className="flex gap-4">
+            {p.ativo && <button className="elo" disabled={ocupado} onClick={() => fazer(async () => { await salvarPerfil({ ...p, papel: p.papel === "dono" ? "atendente" : "dono" }); await recarregar(); })}>{p.papel === "dono" ? "Tornar atendente" : "Tornar dono"}</button>}
+            <button className={p.ativo ? "elo text-alerta" : "botao"} disabled={ocupado} onClick={() => fazer(async () => { await salvarPerfil({ ...p, ativo: !p.ativo }); await recarregar(); }, p.ativo ? "Acesso bloqueado." : "Acesso liberado.")}>{p.ativo ? "Bloquear" : "Liberar"}</button></span>}
         </div>)}
       </section></>}
   </div>;

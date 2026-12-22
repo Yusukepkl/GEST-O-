@@ -42,7 +42,7 @@ export default function PaginaCliente() {
         <section className="folha"><div className="mb-3 flex items-center justify-between"><h2>Receitas</h2><button className="botao" onClick={() => { setRx({}); setJanela("grau"); }}>Nova receita</button></div>
           {graus.map((g) => <QuadroGrau key={g.id} g={g} origem={g.os_id && numero.has(g.os_id) ? `OS ${numero.get(g.os_id)}` : undefined} />)}{!graus.length && <p className="text-tinta-2">Nenhuma receita anotada.</p>}</section>
         <section className="folha"><h2 className="mb-2">Pagamentos</h2>{pagamentos.map((p) => <Link key={p.id} href={`/os/${p.os_id}`} className="flex justify-between gap-3 border-t border-linha py-2">
-          <span><strong>{dinheiro(p.valor)}</strong> em {FORMA[p.forma_pagamento].toLowerCase()}, OS {numero.get(p.os_id)}</span><span>{data(p.pago_em) || "Sem data"}</span></Link>)}{!pagamentos.length && <p className="text-tinta-2">Nenhum pagamento registrado.</p>}</section>
+          <span><strong>{dinheiro(p.valor)}</strong> em {FORMA[p.forma_pagamento].toLowerCase()}, OS {numero.get(p.os_id)}</span><span>{data(p.pago_em)}</span></Link>)}{!pagamentos.length && <p className="text-tinta-2">Nenhum pagamento registrado.</p>}</section>
       </div>
     </div>
     {janela === "zap" && osZap && <JanelaZap o={osZap} fechar={fechar} />}
@@ -61,8 +61,7 @@ function Editar({ c, fechar, feito }: { c: Cliente; fechar: () => void; feito: (
   const salvar = async () => {
     if (!f.nome_receita.trim() && !f.nome_contato.trim()) return recado("O cadastro precisa de um nome.");
     if (f.telefone.trim() && !telefoneValido(f.telefone)) return recado("Confira o telefone: precisa do DDD.");
-    const vazioNulo = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() || null]));
-    if (await fazer(() => salvarCliente(c.id, vazioNulo), "Cadastro salvo.")) feito();
+    if (await fazer(() => salvarCliente(c.id, f), "Cadastro salvo.")) feito();
   };
   return <Janela titulo="Editar cadastro" fechar={fechar}><form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
     <Campo rotulo="Nome na receita" dica="É o nome principal do cadastro."><Texto valor={f.nome_receita} mudar={p("nome_receita")} /></Campo>

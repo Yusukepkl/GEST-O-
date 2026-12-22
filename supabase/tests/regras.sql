@@ -11,8 +11,8 @@ begin
 end $$;
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000a', 'dono@teste'), ('00000000-0000-0000-0000-00000000000b', 'intruso@teste');
-select pg_temp.ok((select papel = 'admin' and ativo from perfis where email = 'dono@teste'), 'primeira conta vira admin');
-select pg_temp.ok((select papel = 'operador' and not ativo from perfis where email = 'intruso@teste'), 'segunda conta espera liberacao');
+select pg_temp.ok((select papel = 'dono' and ativo from equipe where email = 'dono@teste'), 'primeira conta vira dono');
+select pg_temp.ok((select papel = 'atendente' and not ativo from equipe where email = 'intruso@teste'), 'segunda conta espera liberacao');
 
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
@@ -29,53 +29,60 @@ select pg_temp.erra($$select abrir_os('{"numero_os":513,"nome_contato":"X","prev
 select pg_temp.erra($$select abrir_os('{"nome_contato":"X","valor_total":1}')$$, 'previsão', 'previsao obrigatoria');
 select pg_temp.erra($$select abrir_os('{"nome_contato":"X","telefone":"98888777","previsao_entrega":"2030-01-01","valor_total":1}')$$, 'DDD', 'telefone sem DDD e recusado');
 
-select pg_temp.erra(format('select mudar_status(%L, %L)', :'os1', 'pronto'), 'uma etapa', 'nao pula etapa');
-select mudar_status(:'os1', 'laboratorio'), mudar_status(:'os1', 'montagem'), mudar_status(:'os1', 'pronto');
-select pg_temp.erra(format('select mudar_status(%L, %L)', :'os1', 'entregue'), 'saldo', 'entrega com saldo avisa');
+select pg_temp.erra(format('select mudar_etapa(%L, %L)', :'os1', 'pronto'), 'uma etapa', 'nao pula etapa');
+select mudar_etapa(:'os1', 'laboratorio'), mudar_etapa(:'os1', 'montagem'), mudar_etapa(:'os1', 'pronto');
+select pg_temp.erra(format('select mudar_etapa(%L, %L)', :'os1', 'entregue'), 'saldo', 'entrega com saldo avisa');
 select pg_temp.erra(format('select registrar_pagamento(%L, 201, %L)', :'os1', 'pix'), 'passa do saldo', 'nao recebe mais que o saldo');
-select mudar_status(:'os1', 'entregue', null, true);
+select mudar_etapa(:'os1', 'entregue', null, true);
 select pg_temp.ok((select status = 'entregue' and saldo_restante = 200 and entregue_em is not null from v_ordens where id = :'os1'), 'operador pode liberar com saldo');
-select mudar_status(:'os1', 'pronto');
-select mudar_status(:'os1', 'entregue', 'dinheiro');
+select mudar_etapa(:'os1', 'pronto');
+select mudar_etapa(:'os1', 'entregue', 'dinheiro');
 select pg_temp.ok((select saldo_restante = 0 from v_ordens where id = :'os1'), 'receber na entrega zera o saldo');
-select pg_temp.erra(format('select mudar_status(%L, %L)', :'os1', 'cancelada'), 'Desfaça', 'entregue nao cancela direto');
+select pg_temp.erra(format('select mudar_etapa(%L, %L)', :'os1', 'cancelada'), 'Desfaça', 'entregue nao cancela direto');
 select pg_temp.ok((select count(*) = 7 from os_eventos where os_id = :'os1'), 'historico de etapas registrado');
 
 select abrir_os('{"nome_contato":"Zé Silva","telefone":"2133334444","previsao_entrega":"2030-01-01","valor_total":50}') as os3 \gset
 select cliente_id as dup from ordens_servico where id = :'os3' \gset
 select cliente_id as cli from ordens_servico where id = :'os1' \gset
-select mesclar_clientes(:'dup', :'cli');
-select pg_temp.ok((select qtd_os = 3 and total_gasto = 350 and saldo_aberto = 50 and telefone = '21988887777' and observacoes like '%2133334444%Zé Silva%' from v_clientes where id = :'cli'), 'mesclagem leva tudo e guarda o telefone que sobrou');
+select juntar_clientes(:'dup', :'cli');
+select pg_temp.ok((select qtd_os = 3 and total_gasto = 300 and saldo_aberto = 50 and telefone = '21988887777' and observacoes like '%2133334444%Zé Silva%' from v_clientes where id = :'cli'), 'mesclagem leva tudo e guarda o telefone que sobrou');
 select pg_temp.ok((select count(*) = 1 from v_clientes), 'cadastro de origem arquivado');
 select pg_temp.ok((select ultimo_grau ->> 'od_esf' = '-1.25' from v_clientes), 'ultimo grau no topo da ficha');
-select pg_temp.erra('update receitas_graus set od_esf = 0', 'permission denied', 'grau antigo nao pode ser reescrito');
-select pg_temp.erra('delete from ordens_servico', 'permission denied', 'OS nunca e apagada');
-select mudar_status(:'os3', 'cancelada');
-select pg_temp.ok((select saldo_aberto = 0 from v_clientes) and proximo_numero() = 516, 'cancelada sai do saldo e mantem o numero');
-select pg_temp.erra($$update perfis set papel = 'operador' where email = 'dono@teste'$$, 'pelo menos um administrador', 'ultimo admin protegido');
+reset role;
+alter table receitas_graus disable trigger user; update receitas_graus set created_at = now() - interval '2 days'; alter table receitas_graus enable trigger user;
+set role authenticated;
+select pg_temp.erra('update receitas_graus set od_esf = 0', 'não podem ter o grau', 'grau antigo nao pode ser reescrito');
+delete from ordens_servico;
+select pg_temp.ok((select count(*) = 3 from ordens_servico), 'OS nunca e apagada');
+select mudar_etapa(:'os3', 'cancelada');
+select pg_temp.ok((select saldo_aberto = 0 from v_clientes) and proximo_numero_os() = 516, 'cancelada sai do saldo e mantem o numero');
+select pg_temp.erra($$select definir_membro('00000000-0000-0000-0000-00000000000a', 'atendente', true)$$, 'pelo menos um dono', 'ultimo dono protegido');
 
-select mudar_status(:'os1', 'pronto');
+select mudar_etapa(:'os1', 'pronto');
 select pg_temp.ok(reservar_aviso_pronto(:'os1') is null, 'aviso automatico desligado nao reserva');
 update configuracoes set whatsapp_automatico = true;
 select pg_temp.ok(reservar_aviso_pronto(:'os1') is not null, 'aviso automatico reservado');
 select pg_temp.ok(reservar_aviso_pronto(:'os1') is null, 'aviso automatico nunca repete');
-update whatsapp_logs set status_envio = 'falhou';
+update whatsapp_logs set status_envio = 'erro';
 select pg_temp.ok(reservar_aviso_pronto(:'os1') is not null, 'aviso que falhou pode ser tentado de novo');
 
-create temp table bk as select exportar_dados() as j;
+create temp table bk as select exportar_backup() as j;
 select pg_temp.ok((select (r ->> 'clientes')::int + (r ->> 'ordens_servico')::int + (r ->> 'pagamentos')::int = 0 from (select importar_dados(j) r from bk) x), 'importar o proprio backup nao duplica');
 reset role;
 truncate clientes, ordens_servico, os_itens, receitas_graus, pagamentos, os_anexos, os_eventos, whatsapp_logs;
 set role authenticated;
-select pg_temp.ok((select r ->> 'clientes' = '2' and r ->> 'ordens_servico' = '3' and r ->> 'pagamentos' = '2' and r ->> 'receitas_graus' = '1' from (select importar_dados(j) r from bk) x), 'backup restaura num banco vazio');
+select pg_temp.ok((select r ->> 'clientes' = '2' and r ->> 'ordens_servico' = '3' and r ->> 'pagamentos' = '1' and r ->> 'receitas_graus' = '1' from (select importar_dados(j) r from bk) x), 'backup restaura num banco vazio');
 
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
-select pg_temp.ok((select count(*) = 0 from clientes) and (select count(*) = 0 from v_ordens) and (select count(*) = 1 from perfis), 'conta nao liberada nao ve nada');
+select pg_temp.ok((select count(*) = 0 from clientes) and (select count(*) = 0 from v_ordens) and (select count(*) = 1 from equipe), 'conta nao liberada nao ve nada');
 select pg_temp.erra($$select abrir_os('{"nome_contato":"X","previsao_entrega":"2030-01-01","valor_total":1}')$$, 'liberada', 'conta nao liberada nao cria OS');
-select pg_temp.erra('select exportar_dados()', 'administrador', 'so admin baixa backup');
+select pg_temp.erra('select exportar_backup()', 'dono', 'so o dono baixa backup');
 select pg_temp.erra($$insert into storage.objects (bucket_id, name) values ('anexos', 'x')$$, 'row-level security', 'conta nao liberada nao envia foto');
-update perfis set ativo = true, papel = 'admin';
-select pg_temp.ok((select not ativo from perfis), 'conta nao libera a si mesma');
+select pg_temp.erra($$update equipe set ativo = true$$, 'permission denied', 'conta nao libera a si mesma');
+reset role;
+insert into app_private.donos values ('dona@teste');
+insert into auth.users (email) values ('esperto@teste'), ('Dona@teste');
+select pg_temp.ok((select papel = 'atendente' and not ativo from equipe where email = 'esperto@teste') and (select papel = 'dono' and ativo from equipe where email = 'Dona@teste'), 'lugar de dono reservado por e-mail');
 set role anon;
 select pg_temp.erra('select * from public.clientes', 'permission denied', 'visitante sem acesso');
-select pg_temp.erra('select public.proximo_numero()', 'permission denied', 'visitante nao chama funcoes');
+select pg_temp.erra('select public.proximo_numero_os()', 'permission denied', 'visitante nao chama funcoes');
