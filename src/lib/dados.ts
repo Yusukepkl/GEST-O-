@@ -1,7 +1,7 @@
 import { hoje } from "./formato";
 import { sb } from "./supabase";
 import { converterLegado, ehLegado, type Backup } from "./legado";
-import type { Acesso, Anexo, Aviso, Cadastro, Cliente, Config, Contato, Empresa, EventoOS, Evento, Forma, Grau, Item, Ordem, Pagamento, Perfil, Status } from "./tipos";
+import type { Acesso, Anexo, Aviso, Cadastro, Cliente, Config, Contato, Empresa, EventoOS, Evento, Forma, Grau, Item, Mensalidade, Ordem, Pagamento, Perfil, Status } from "./tipos";
 
 type Resposta<T> = { data: T | null; error: { message: string; code?: string } | null };
 function ok<T>(r: Resposta<T>): T {
@@ -198,6 +198,15 @@ export const salvarEmpresa = async (id: string, e: Partial<CadastroEmpresa & { a
   const r = ok(await sb.from("empresas").update(e).eq("id", id).select("id")) as unknown[];
   if (!r.length) throw new Error("Só o dono do sistema muda o cadastro das óticas.");
 };
+export const listarMensalidades = async () => ok(await sb.rpc("listar_mensalidades")) as Mensalidade[];
+/** O inicio so vale na primeira vez; sem valor, para de cobrar. */
+export const definirMensalidade = async (empresa: string, valor: number | null, dia: number | null, inicio: string | null = null) => {
+  ok(await sb.rpc("definir_mensalidade", { p_empresa: empresa, p_valor: valor, p_dia: dia, p_inicio: inicio }));
+};
+/** O mes vai junto: tocar duas vezes nao paga dois meses. Devolve o id, para desfazer. */
+export const pagarMensalidade = async (empresa: string, competencia: string, valor: number, forma: Forma, dia: string) =>
+  ok(await sb.rpc("pagar_mensalidade", { p_empresa: empresa, p_competencia: competencia, p_valor: valor, p_forma: forma, p_pago_em: dia })) as string;
+export const desfazerMensalidade = async (id: string) => { ok(await sb.rpc("desfazer_mensalidade", { p_id: id })); };
 export const obterContato = async () => ok(await sb.from("plataforma").select("contato_nome,contato_telefone").single()) as Contato;
 export const salvarContato = async (c: Contato) => {
   const r = ok(await sb.from("plataforma").update(c).eq("id", 1).select("id")) as unknown[];
