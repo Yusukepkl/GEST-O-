@@ -1,7 +1,7 @@
 import { hoje } from "./formato";
 import { sb } from "./supabase";
 import { converterLegado, ehLegado, type Backup } from "./legado";
-import type { Acesso, Anexo, Aviso, Cadastro, Cliente, Config, Contato, Empresa, EventoOS, Evento, Forma, Grau, Item, Mensalidade, Ordem, Pagamento, Perfil, Status } from "./tipos";
+import type { Acesso, Anexo, Aviso, Cadastro, Cliente, Config, Contato, Empresa, EventoOS, Evento, Forma, Grau, Item, Marca, Mensalidade, Ordem, Pagamento, Perfil, Status } from "./tipos";
 
 type Resposta<T> = { data: T | null; error: { message: string; code?: string } | null };
 function ok<T>(r: Resposta<T>): T {
@@ -173,6 +173,36 @@ export const salvarConfig = async (empresa: string, c: Partial<Config>) => {
   const r = ok(await sb.from("configuracoes").update(c).eq("empresa_id", empresa).select("empresa_id")) as unknown[];
   if (!r.length) throw new Error("Só o dono pode mudar os ajustes.");
 };
+
+/* marca da otica: o logo fica num bucket fechado e e baixado uma vez por arquivo */
+const paraUrl = (b: Blob) => new Promise<string>((ok, falha) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result as string);
+  r.onerror = () => falha(new Error("Não consegui ler a imagem."));
+  r.readAsDataURL(b);
+});
+const logos = new Map<string, string>();
+async function baixarLogo(caminho: string | null | undefined): Promise<string | null> {
+  if (!caminho) return null;
+  if (!logos.has(caminho)) {
+    const { data } = await sb.storage.from("marcas").download(caminho);
+    if (!data) return null; // sem o logo, o nome da loja basta
+    logos.set(caminho, await paraUrl(data));
+  }
+  return logos.get(caminho)!;
+}
+export async function obterMarca(): Promise<Marca> {
+  const c = await obterConfig();
+  return { nome: c.nome_loja, contato: c.contato_loja ?? "", logo: await baixarLogo(c.logo_path) };
+}
+/** Troca ou tira o logo. O arquivo antigo so sai depois que o novo esta gravado. */
+export async function trocarLogo(empresa: string, novo: Blob | null) {
+  const antigo = (await obterConfig()).logo_path, caminho = novo && `${empresa}/${crypto.randomUUID()}.png`;
+  if (novo) ok(await sb.storage.from("marcas").upload(caminho!, novo, { contentType: "image/png" }));
+  try { await salvarConfig(empresa, { logo_path: caminho }); }
+  catch (e) { if (caminho) await sb.storage.from("marcas").remove([caminho]); throw e; }
+  if (antigo) await sb.storage.from("marcas").remove([antigo]);
+}
 export const meuAcesso = async () => ok(await sb.rpc("meu_acesso")) as Acesso | null;
 export const listarEquipe = async () => ok(await sb.from("equipe").select("*").order("created_at")) as Perfil[];
 export const salvarPerfil = async (p: Perfil) => { ok(await sb.rpc("definir_membro", { p_user_id: p.user_id, p_papel: p.papel, p_ativo: p.ativo })); };
@@ -221,12 +251,7 @@ export async function exportar(passo: (t: string) => void): Promise<Blob> {
     passo(`Baixando foto ${i + 1} de ${b.os_anexos.length}`);
     const { data } = await sb.storage.from("anexos").download(a.storage_path);
     if (!data) continue;
-    b.fotos[a.storage_path] = await new Promise<string>((ok, falha) => {
-      const r = new FileReader();
-      r.onload = () => ok(r.result as string);
-      r.onerror = () => falha(new Error("Não consegui ler uma das fotos."));
-      r.readAsDataURL(data);
-    });
+    b.fotos[a.storage_path] = await paraUrl(data);
   }
   return new Blob([JSON.stringify(b)], { type: "application/json" });
 }

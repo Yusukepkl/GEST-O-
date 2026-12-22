@@ -40,6 +40,7 @@
   .botao { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 8px 18px;
     border-radius: 16px; font-weight: 700; text-align: center; transition: transform .16s var(--sai); background: var(--color-claro); color: var(--color-marca); }
   .botao:active { transform: scale(.97); }
+  .botao:has(input:focus-visible) { outline: 3px solid var(--color-marca); outline-offset: 2px; }
   .botao-forte { background: var(--color-marca); color: #fff; }
   .botao-perigo { background: #fbe3ec; color: var(--color-alerta); }
   .elo { color: var(--color-marca); font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
