@@ -186,6 +186,15 @@ export const registrarAviso = async (o: Ordem, evento: Evento) => {
   ok(await sb.from("whatsapp_logs").insert({ os_id: o.id, cliente_id: o.cliente_id, telefone: o.telefone, evento: EVENTO[evento], modo: "manual", status_envio: "aberto" }));
 };
 
+/* acompanhamento: o que o cliente ve pelo link, sem login */
+export type Acompanhamento = "confeccionando" | "pronto" | "encerrado";
+/** A OS tem sempre o mesmo codigo; ele nasce na primeira vez que alguem pede o link. */
+export const linkDaOS = async (os: string) =>
+  `${window.location.origin}/oculos#${ok(await sb.rpc("codigo_da_os", { p_os: os }))}`; // depois do # nada vai para o servidor
+/** Entregue, cancelada e codigo errado respondem igual. */
+export const acompanhar = async (codigo: string) =>
+  ((codigo && (ok(await sb.rpc("acompanhar_oculos", { p_codigo: codigo })) as Acompanhamento | null)) || "encerrado") as Acompanhamento;
+
 /* oticas: so o dono do sistema */
 export const listarEmpresas = async () => ok(await sb.rpc("listar_empresas")) as Empresa[];
 export type CadastroEmpresa = Pick<Empresa, "nome" | "responsavel" | "telefone">;

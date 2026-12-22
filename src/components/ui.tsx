@@ -136,8 +136,8 @@ export function CartaoOS({ o, semNome, semTipo, avancar }: { o: Ordem; semNome?:
   </article>;
 }
 
-const ARO = "M-54-26Q-54-42-36-42L36-42Q55-42 55-24Q55 12 40 29Q28 43 2 43Q-32 43-45 24Q-54 8-54-26Z";
-const LADOS = [[92, 1], [228, -1]] as const;
+export const ARO = "M-54-26Q-54-42-36-42L36-42Q55-42 55-24Q55 12 40 29Q28 43 2 43Q-32 43-45 24Q-54 8-54-26Z";
+export const LADOS = [[92, 1], [228, -1]] as const;
 /** Oculos que se montam conforme a etapa: 0 so o risco, 1 lentes cortadas, 2 encaixe, 3 e 4 prontos. */
 export function Oculos({ className, etapa = 3 }: { className?: string; etapa?: number }) {
   const [pronto, setPronto] = useState(false);

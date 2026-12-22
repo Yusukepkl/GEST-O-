@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Renova a sessao e manda para o login quem nao entrou. A protecao dos dados em si e o RLS do banco.
 export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname === "/oculos") return NextResponse.next(); // acompanhamento do cliente: sem login
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
