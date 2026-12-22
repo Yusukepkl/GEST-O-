@@ -22,7 +22,7 @@ export function prazoMensalidade(m: Mensalidade, base = hoje()): string {
   const falta = diasEntre(base, m.vence_em);
   if (m.vencidas > 1) return `${m.vencidas} meses atrasados, desde ${dia(m.vence_em, base)}`;
   if (falta < 0) return `Venceu em ${dia(m.vence_em, base)}, há ${-falta} ${falta === -1 ? "dia" : "dias"}`;
-  return falta === 0 ? "Vence hoje" : falta === 1 ? "Vence amanhã" : `Próximo vencimento em ${dia(m.vence_em, base)}`;
+  return falta === 0 ? "Vence hoje" : falta === 1 ? "Vence amanhã" : `Vence em ${dia(m.vence_em, base)}`;
 }
 
 /** Quanto entrou neste mes, quanto passou do dia e quanto ainda vence ate o fim do mes. */
