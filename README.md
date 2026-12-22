@@ -39,6 +39,17 @@ Aplique `supabase/migrations/` em ordem, troque as duas variáveis na Vercel e p
 
 Precisa de um servidor da [Evolution API](https://github.com/EvolutionAPI/evolution-api) com o número conectado. Cadastre em Edge Functions, Secrets: `EVOLUTION_API_URL`, `EVOLUTION_API_KEY` e `EVOLUTION_INSTANCE`. Depois ligue a opção em Ajustes. Cada OS recebe o aviso uma única vez.
 
+## Cópia de segurança automática
+
+Toda madrugada, um script na conta Google do dono busca os dados de todas as óticas e as fotos novas na função `copia` e guarda no Google Drive. Os arquivos já saem do Supabase trancados com senha (AES-256). Ficam 35 dias de cópias e a primeira de cada mês por um ano. Falha vira e-mail na hora, e toda segunda chega um resumo.
+
+1. No app Senhas do iPhone, crie a senha da cópia. **Sem ela a cópia não abre, e ninguém consegue recuperar.**
+2. Em [script.google.com](https://script.google.com), crie um projeto, cole `copia/google-drive.gs`, rode `comecar` e copie o token que aparece no registro.
+3. No Supabase, em Edge Functions, Secrets, grave `COPIA_TOKEN` (o token) e `COPIA_SENHA` (a senha). A função `copia` é publicada com **Verify JWT** desligado, porque confere o token.
+4. No script do Google, rode `copiar`. A pasta "Cópia de segurança da ótica" aparece no Drive.
+
+Para voltar os dados, use `copia/restaurar.mjs`: ele abre a cópia com a senha e gera um SQL que repõe tudo ou uma ótica só. As instruções estão no começo do arquivo. Num projeto novo, aplique antes as migrações. A saída tem dados de clientes: nunca grave dentro deste repositório.
+
 ## Desenvolver
 
-Copie `.env.example` para `.env.local` com os valores do seu projeto. Depois, `npm install` e `npm run dev`. Testes: `npm test` e `bash supabase/tests/rodar.sh`.
+Copie `.env.example` para `.env.local` com os valores do seu projeto. Depois, `npm install` e `npm run dev`. Testes: `npm test`, `bash supabase/tests/rodar.sh` e, depois dele, `node supabase/tests/copia.mjs` (precisa do Deno).

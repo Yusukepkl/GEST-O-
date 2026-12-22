@@ -26,3 +26,4 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: bash supabase/tests/rodar.sh
+      - run: npm install -g deno@2.9.10 && node supabase/tests/copia.mjs

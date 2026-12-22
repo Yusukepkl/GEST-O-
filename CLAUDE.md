@@ -18,6 +18,7 @@ Leia `.claude/skills/otica-regras-negocio/SKILL.md` antes de mexer em tabelas, t
 - Marca da ótica: nome, logo e contato ficam em `configuracoes`; o logo, no bucket privado `marcas`, em `{empresa_id}/`. O comprovante (`src/lib/comprovante.ts`) é montado no aparelho e nunca é enviado; não leva receita nem anotações internas.
 - `src/lib/legado.ts` converte o backup da página antiga. Os ids são fixos: não mude `idFixo`.
 - Regra da loja: OS entregue conta como paga. A entrega oferece receber o saldo; liberar com saldo é a exceção.
+- Cópia de segurança: a função `copia` lê sozinha toda tabela de `public` e `app_private`; `copia/google-drive.gs` guarda no Drive do dono e `copia/restaurar.mjs` devolve. Tabela nova precisa de chave primária. Mudou o formato, mude nos dois lados e rode `supabase/tests/copia.mjs`.
 - Visual moderno e limpo (`globals.css`): verde é a marca, magenta só para alerta. O dono não quer imitação do talão de papel.
 - Peça só o necessário no balcão. Endereço, bairro e cidade são opcionais e ficam atrás do botão Cadastro completo, como tudo o que não for essencial.
 

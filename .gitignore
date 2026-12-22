@@ -14,3 +14,5 @@ dados-otica*.json
 !/.claude/skills/scrolltide-ai-studio/library/INDEX.md
 /.claude/skills/design-taste-frontend/assets/photos/img/
 .taste-skill/
+# cópias de segurança nunca entram aqui
+*.otica
