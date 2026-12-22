@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { JanelaEntregar } from "@/components/receber";
 import { CartaoOS, Espera, Seta, erroTexto, recado, semMovimento, useDados } from "@/components/ui";
 import { JanelaZap } from "@/components/zap";
@@ -22,7 +22,7 @@ const porUrgencia = (a: Ordem, b: Ordem) =>
 const porEntrega = (a: Ordem, b: Ordem) => (b.entregue_em ?? "").localeCompare(a.entregue_em ?? "") || b.numero_os - a.numero_os;
 
 /** Colunas por etapa: a Oficina mostra as OS de grau, Consertos mostra os consertos. */
-export function Bancada({ tipo }: { tipo: TipoOS }) {
+export function Bancada({ tipo, aviso }: { tipo: TipoOS; aviso?: ReactNode }) {
   const conserto = tipo === "conserto", colunas = COLUNAS[tipo], fluxo = fluxoDe(tipo);
   const { dados: todas, erro, recarregar } = useDados(listarOrdens, "ordens", true);
   const [aba, setAba] = useState(0);
@@ -108,6 +108,7 @@ export function Bancada({ tipo }: { tipo: TipoOS }) {
         <span ref={guia} className={`absolute bottom-0 left-0 h-[5px] ${conserto ? "w-1/3" : "w-1/4"} px-[3.5%]`}><i className="block h-full rounded-t-[5px] bg-fundo" /></span>
       </div>}
     </header>
+    {aviso}
     {erro && <p className="mt-3 font-semibold text-alerta">{erro} A lista pode estar desatualizada.</p>}
 
     {!q && parados > 0 && (conserto ? <p className="mt-4 rounded-2xl bg-[#fbe3ec] px-4 py-3 font-semibold text-alerta">{avisoParados}.</p>
