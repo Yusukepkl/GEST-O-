@@ -81,8 +81,10 @@ select pg_temp.erra($$insert into storage.objects (bucket_id, name) values ('ane
 select pg_temp.erra($$update equipe set ativo = true$$, 'permission denied', 'conta nao libera a si mesma');
 reset role;
 insert into app_private.donos values ('dona@teste');
-insert into auth.users (email) values ('esperto@teste'), ('Dona@teste');
-select pg_temp.ok((select papel = 'atendente' and not ativo from equipe where email = 'esperto@teste') and (select papel = 'dono' and ativo from equipe where email = 'Dona@teste'), 'lugar de dono reservado por e-mail');
+select pg_temp.erra($$insert into auth.users (email) values ('esperto@teste')$$, 'do dono', 'outro e-mail nao cria conta');
+insert into auth.users (email) values ('Dona@teste');
+select pg_temp.ok((select papel = 'dono' and ativo from equipe where email = 'Dona@teste'), 'lugar de dono reservado por e-mail');
+select pg_temp.erra($$update auth.users set email = 'esperto@teste' where email = 'Dona@teste'$$, 'do dono', 'conta nao troca para outro e-mail');
 set role anon;
 select pg_temp.erra('select * from public.clientes', 'permission denied', 'visitante sem acesso');
 select pg_temp.erra('select public.proximo_numero_os()', 'permission denied', 'visitante nao chama funcoes');
