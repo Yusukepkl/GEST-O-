@@ -9,7 +9,7 @@ import { EditorItens, itemVazio, lerItens } from "@/components/itens";
 import { Logo, useMarca } from "@/components/marca";
 import { JanelaEntregar, JanelaReceber } from "@/components/receber";
 import { Campo, Espera, Janela, Oculos, Seta, Texto, Valor, prazo, recado, useAcao, useDados } from "@/components/ui";
-import { JanelaZap } from "@/components/zap";
+import { JanelaLink, JanelaZap } from "@/components/zap";
 import { anexar, apagarPagamento, editarOS, listarClientes, mudarEtapaServico, mudarStatus, obterOS, registrarReceita, removerAnexo, trocarCliente, ultimoAviso, type FichaOS } from "@/lib/dados";
 import { reduzirFoto } from "@/lib/foto";
 import { data, dataHora, dinheiro, escreverValor, lerValor, telefone } from "@/lib/formato";
@@ -18,7 +18,7 @@ import { ETAPA, FLUXO, FORMA, etapaDo, fluxoDe, type Anexo, type Forma, type Sta
 const CURTA: Partial<Record<Status, string>> = { aguardando: "Aguarda", laboratorio: "Lab.", montagem: "Monta", pronto: "Pronto", entregue: "Entregue" };
 const PASSO: Partial<Record<Status, string>> = { laboratorio: "Mandar ao laboratório", montagem: "Passar para montagem", pronto: "Marcar como pronto", entregue: "Entregar ao cliente" };
 
-type Aberta = "zap" | "comprovante" | "receber" | "entregar" | "editar" | "grau" | "cliente" | "cancelar" | { apagar: string } | { foto: Anexo } | null;
+type Aberta = "zap" | "link" | "comprovante" | "receber" | "entregar" | "editar" | "grau" | "cliente" | "cancelar" | { apagar: string } | { foto: Anexo } | null;
 
 export default function PaginaOS() {
   const { id } = useParams<{ id: string }>();
@@ -115,6 +115,7 @@ export default function PaginaOS() {
           {graus.map((g) => <QuadroGrau key={g.id} g={g} />)}{!graus.length && <p className="text-tinta-2">Nenhum grau anotado nesta OS.</p>}</section>}
 
         <section className="folha py-1">
+          {andando && <button className="linha" onClick={() => setJanela("link")}><span><strong className="block">Link para o cliente acompanhar</strong><span className="text-tinta-2">{o.status === "pronto" ? "O cliente vê: Pronto para retirada" : "O cliente vê: Confeccionando"}</span></span><Seta className="size-5 shrink-0 text-marca" /></button>}
           <Link href={`/clientes/${o.cliente_id}`} className="linha"><span><strong className="block">Cadastro do cliente</strong><span className="text-tinta-2">Endereço, histórico de grau e outras OS</span></span><Seta className="size-5 shrink-0 text-marca" /></Link>
           <button className="linha" onClick={() => setJanela("editar")}><span><strong className="block">Editar OS</strong><span className="text-tinta-2">Número, serviços, datas, valor e observações</span></span><Seta className="size-5 shrink-0 text-marca" /></button>
           <button className="linha" onClick={() => setJanela("cliente")}><span><strong className="block">Trocar cliente</strong><span className="text-tinta-2">Quando a OS está no cadastro errado</span></span><Seta className="size-5 shrink-0 text-marca" /></button>
@@ -128,6 +129,7 @@ export default function PaginaOS() {
     </div>
 
     {janela === "zap" && <JanelaZap o={o} fechar={() => { fechar(); void recarregar(); }} />}
+    {janela === "link" && <JanelaLink o={o} fechar={fechar} />}
     {janela === "comprovante" && <JanelaComprovante ficha={dados} fechar={fechar} />}
     {janela === "receber" && <JanelaReceber o={o} fechar={fechar} feito={pronto} />}
     {janela === "entregar" && <JanelaEntregar resta={o.saldo_restante} ocupado={ocupado} fechar={fechar} receber={(f) => mover("entregue", f)} liberar={() => mover("entregue", null, true)} />}
