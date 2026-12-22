@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Suspenso } from "@/components/suspenso";
-import { Campo, Oculos, Texto } from "@/components/ui";
+import { Aviso, FOLHA, Porta, Senha } from "@/components/entrada";
+import { Campo, Texto } from "@/components/ui";
 import { meuAcesso, sair } from "@/lib/dados";
 import { sb } from "@/lib/supabase";
 import type { Acesso } from "@/lib/tipos";
@@ -21,14 +22,16 @@ export default function Entrar() {
   const criar = convite !== null;
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
-  const [aviso, setAviso] = useState("");
+  const [aviso, setTexto] = useState("");
+  const [bom, setBom] = useState(false);
+  const setAviso = (texto: string, certo = false) => { setTexto(texto); setBom(certo); };
   const [ocupado, setOcupado] = useState(false);
   const [suspenso, setSuspenso] = useState<Acesso | null>(null);
   useEffect(() => {
     const ler = () => {
       const h = new URLSearchParams(window.location.hash.slice(1));
       if (!h.get("convite") && !h.has("criar")) return;
-      setConvite(h.get("convite") ?? ""); setAviso("");
+      setConvite(h.get("convite") ?? ""); setTexto("");
     };
     ler();
     window.addEventListener("hashchange", ler);
@@ -47,7 +50,7 @@ export default function Entrar() {
     if (r.error) return setAviso(ERROS.find(([x]) => x.test(r.error!.message))?.[1] ?? "Não deu para entrar agora. Confira a internet e tente de novo.");
     if (r.data.session) { window.location.href = "/"; return; }
     setConvite(null);
-    setAviso("Conta criada. Abra o e-mail de confirmação e depois entre aqui.");
+    setAviso("Conta criada. Abra o e-mail de confirmação e depois entre aqui.", true);
   };
   const esqueci = async () => {
     if (!email.trim()) return setAviso("Escreva seu e-mail acima e toque de novo em Esqueci a senha.");
@@ -56,19 +59,18 @@ export default function Entrar() {
     setOcupado(false);
     // nao diz se o e-mail tem conta
     setAviso(!error ? "Se este e-mail tiver conta, o link para criar outra senha chega em instantes. Abra neste mesmo navegador. Se não chegar, peça um convite novo a quem fornece o sistema."
-      : /rate limit|security purposes/i.test(error.message) ? "Muitas tentativas. Espere alguns minutos." : "Não deu para enviar agora. Confira a internet e tente de novo.");
+      : /rate limit|security purposes/i.test(error.message) ? "Muitas tentativas. Espere alguns minutos." : "Não deu para enviar agora. Confira a internet e tente de novo.", !error);
   };
-  return <main className="grid min-h-dvh content-center justify-items-center gap-7 bg-marca p-4">
-    <Oculos className="w-52" />
-    {suspenso ? <Suspenso empresa={suspenso.empresa_nome} aguardando={suspenso.aguardando} contato={suspenso} voltar={() => setSuspenso(null)} /> : <form className="folha grid w-full max-w-md gap-4 rounded-[26px] p-6" onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
-          <h1 className="mb-1">{convite ? "Crie seu acesso" : "Gestão da Ótica"}</h1>
-          {convite && <p className="-mt-2 text-tinta-2">Escolha o e-mail e a senha que você vai usar para entrar.</p>}
-          <Campo rotulo="E-mail"><Texto type="email" autoComplete="email" required autoCapitalize="none" valor={email} mudar={setEmail} /></Campo>
-          <Campo rotulo="Senha" dica={criar ? "Pelo menos 8 caracteres." : undefined}><Texto type="password" autoComplete={criar ? "new-password" : "current-password"} required valor={senha} mudar={setSenha} /></Campo>
-          {aviso && <p role="alert" className="font-semibold">{aviso}</p>}
-          <button className="botao botao-forte" disabled={ocupado}>{convite ? "Criar meu acesso" : criar ? "Criar conta" : "Entrar"}</button>
-          {!criar && <button type="button" className="elo justify-self-center" disabled={ocupado} onClick={() => void esqueci()}>Esqueci a senha</button>}
-          {criar && <button type="button" className="elo justify-self-center" onClick={() => { setConvite(null); setAviso(""); }}>Já tenho conta</button>}
+  return <Porta>
+    {suspenso ? <div className="grid w-full justify-items-center p-4"><Suspenso empresa={suspenso.empresa_nome} aguardando={suspenso.aguardando} contato={suspenso} voltar={() => setSuspenso(null)} /></div>
+    : <form className={FOLHA} aria-label={criar ? "Criar acesso" : "Entrar"} onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
+      {convite && <div><h2 className="mb-1">Crie seu acesso</h2><p className="text-tinta-2">Escolha o e-mail e a senha que você vai usar para entrar.</p></div>}
+      <Campo rotulo="E-mail"><Texto type="email" name="email" autoComplete="email" required autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" valor={email} mudar={setEmail} /></Campo>
+      <Senha nova={criar} valor={senha} mudar={setSenha} />
+      <Aviso texto={aviso} bom={bom} />
+      <button className="botao botao-forte" disabled={ocupado}>{ocupado ? "Aguarde…" : convite ? "Criar meu acesso" : criar ? "Criar conta" : "Entrar"}</button>
+      {!criar && <button type="button" className="elo justify-self-center" disabled={ocupado} onClick={() => void esqueci()}>Esqueci a senha</button>}
+      {criar && <button type="button" className="elo justify-self-center" onClick={() => { setConvite(null); setAviso(""); }}>Já tenho conta</button>}
     </form>}
-  </main>;
+  </Porta>;
 }

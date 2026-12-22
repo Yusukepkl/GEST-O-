@@ -57,7 +57,8 @@
   .botao-forte { background: var(--color-marca); color: #fff; }
   .botao-perigo { background: #fbe3ec; color: var(--color-alerta); }
   .elo { color: var(--color-marca); font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
-  .elo:hover { text-decoration: underline; text-underline-offset: 3px; }
+  @media (hover: hover) { .elo:hover { text-decoration: underline; text-underline-offset: 3px; } }
+  .botao, .elo { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
   .campo { display: block; }
   .campo > span { display: block; font-weight: 600; font-size: 15px; margin-bottom: 5px; }
@@ -80,6 +81,19 @@
   .barra { transform-origin: 50% 100%; animation: sobe .46s var(--sai) backwards; }
   .faixa { transform-origin: 0 50%; animation: cresce .56s var(--sai) backwards; }
   .entra { animation: entra .38s var(--sai) backwards; }
+
+  /* telas de fora: entrar e nova senha */
+  .porta { display: flex; flex-direction: column; align-items: center; min-height: 100dvh; padding-top: env(safe-area-inset-top); background: var(--color-marca); }
+  .porta > :first-child { flex: 1; align-content: center; }
+  .porta-folha { padding: 28px 20px calc(20px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; background: #fff; animation: folha .42s var(--sai); }
+  .marca-nome { color: #fff; font-size: 38px; font-weight: 500; letter-spacing: -.02em; line-height: 1; }
+  .marca-nome b { font-weight: 800; margin-left: .02em; }
+  @media (max-height: 36rem) { .porta > :first-child { padding-block: 16px; } .porta > :first-child .oculos { width: 7.5rem; } }
+  @media (min-width: 40rem) {
+    .porta { justify-content: center; }
+    .porta > :first-child { flex: none; }
+    .porta-folha { max-width: 28rem; margin-bottom: 40px; padding: 28px; border-radius: 26px; animation-name: entra; }
+  }
 
   /* oculos que se montam conforme a etapa */
   .oculos { overflow: visible; }
