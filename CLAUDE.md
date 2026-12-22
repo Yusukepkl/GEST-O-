@@ -15,6 +15,7 @@ Leia `.claude/skills/otica-regras-negocio/SKILL.md` antes de mexer em tabelas, t
 - Atualização ao vivo: `useDados(buscar, chave, true)` busca de novo quando `ordens_servico` ou `pagamentos` mudam (`aoMudar`, um canal só). Outra tabela só entra com migração na publicação `supabase_realtime`.
 - `src/lib/legado.ts` converte o backup da página antiga. Os ids são fixos: não mude `idFixo`.
 - Regra da loja: OS entregue conta como paga. A entrega oferece receber o saldo; liberar com saldo é a exceção.
+- Cópia de segurança: a função `copia` lê sozinha toda tabela de `public` e `app_private`; `copia/google-drive.gs` guarda no Drive do dono e `copia/restaurar.mjs` devolve. Tabela nova precisa de chave primária. Mudou o formato, mude nos dois lados e rode `supabase/tests/copia.mjs`.
 - Visual moderno e limpo (`globals.css`): verde é a marca, magenta só para alerta. O dono não quer imitação do talão de papel.
 - Peça só o necessário no balcão. Endereço, bairro e cidade são opcionais e ficam atrás do botão Cadastro completo, como tudo o que não for essencial.
 
