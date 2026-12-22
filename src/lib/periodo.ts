@@ -1,4 +1,5 @@
 import { dataCurta, hoje, somarDias } from "./formato";
+import type { Forma, Ordem } from "./tipos";
 
 export type Modo = "dia" | "semana" | "mes" | "ano";
 export const MODOS: [Modo, string][] = [["dia", "Dia"], ["semana", "Semana"], ["mes", "Mês"], ["ano", "Ano"]];
@@ -55,3 +56,19 @@ export function colunas(modo: Modo, n: number, pagos: { pago_em: string; valor: 
 }
 /** Soma em centavos, para nao acumular erro de arredondamento. */
 export const somar = (l: { valor: number }[]) => l.reduce((s, p) => s + Math.round(p.valor * 100), 0) / 100;
+
+export interface Fechamento { pix: number; cartao: number; credito: number; debito: number; dinheiro: number; outro: number; total: number }
+/** Quanto entrou em cada forma. Cartao junta credito e debito. */
+export function fechar(pagos: { forma_pagamento: Forma; valor: number }[]): Fechamento {
+  const de = (...f: Forma[]) => somar(pagos.filter((p) => f.includes(p.forma_pagamento)));
+  return { pix: de("pix"), cartao: de("credito", "debito"), credito: de("credito"), debito: de("debito"), dinheiro: de("dinheiro"), outro: de("outro"), total: somar(pagos) };
+}
+
+/** Conserto e servico rapido: passou destes dias em Aguardando, aparece o aviso. */
+export const DIAS_CONSERTO = 3;
+/** Dias desde a abertura, so quando o conserto passou do limite em Aguardando; senao, 0. */
+export function diasParado(o: Pick<Ordem, "tipo" | "status" | "aberta_em">, base = hoje()): number {
+  if (o.tipo !== "conserto" || o.status !== "aguardando") return 0;
+  const dias = diasEntre(o.aberta_em.slice(0, 10), base);
+  return dias > DIAS_CONSERTO ? dias : 0;
+}

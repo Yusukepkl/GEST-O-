@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lerGrau, lerValor, normalizarTelefone, prazoEm, resumoGrau, telefoneValido } from "../src/lib/formato";
 import { converterLegado, lerForma } from "../src/lib/legado";
-import { colunas, faixa, somar } from "../src/lib/periodo";
+import { colunas, diasParado, faixa, fechar, somar } from "../src/lib/periodo";
 import { linkWhatsApp, montarMensagem } from "../src/lib/whatsapp";
 
 test("valores e telefones brasileiros", () => {
@@ -80,4 +80,20 @@ test("caixa: as barras somam o mesmo que o periodo", () => {
   assert.deepEqual([ano.length, ano[11].valor, ano[11].n, ano[0].nome], [12, 50.3, 0, "Janeiro 2026"]);
   assert.deepEqual(colunas("semana", 0, pagos, base).map((c) => c.valor), [0.2, 0, 0, 0, 0, 0, 0]);
   assert.deepEqual(colunas("dia", 0, pagos, base), []);
+});
+
+test("caixa: fechamento junta credito e debito em cartao", () => {
+  const p = (forma_pagamento: string, valor: number) => ({ forma_pagamento, valor }) as never;
+  assert.deepEqual(fechar([p("pix", 0.1), p("pix", 0.2), p("credito", 100), p("debito", 50.5), p("dinheiro", 20), p("outro", 5)]),
+    { pix: 0.3, cartao: 150.5, credito: 100, debito: 50.5, dinheiro: 20, outro: 5, total: 175.8 });
+  assert.equal(fechar([]).total, 0);
+});
+
+test("conserto parado: so depois de 3 dias em Aguardando", () => {
+  const o = (x: object) => ({ tipo: "conserto", status: "aguardando", aberta_em: "2026-12-18", ...x }) as never;
+  const base = "2026-12-22";
+  assert.equal(diasParado(o({}), base), 4);
+  assert.equal(diasParado(o({ aberta_em: "2026-12-19" }), base), 0, "no terceiro dia ainda nao avisa");
+  assert.equal(diasParado(o({ status: "pronto" }), base), 0);
+  assert.equal(diasParado(o({ tipo: "grau" }), base), 0);
 });

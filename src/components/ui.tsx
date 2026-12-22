@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { aoMudar } from "@/lib/dados";
 import { dataCurta, dinheiro, hoje } from "@/lib/formato";
+import { diasParado } from "@/lib/periodo";
 import type { Ordem } from "@/lib/tipos";
 
 /* recado curto no rodape, com desfazer quando a acao tem volta */
@@ -116,6 +117,7 @@ export function prazo(o: Ordem): string {
 
 /** Cartao da OS. Com "avancar", ganha a seta que passa para a proxima etapa. */
 export function CartaoOS({ o, semNome, semTipo, avancar }: { o: Ordem; semNome?: boolean; semTipo?: boolean; avancar?: { nome: string; ocupado: boolean; fazer: () => void } }) {
+  const parado = diasParado(o);
   return <article data-os={o.id} className={`folha flex overflow-hidden p-0 ${o.status === "cancelada" ? "opacity-60" : ""}`}>
     <Link href={`/os/${o.id}`} className="min-w-0 flex-1 py-4 pr-3 pl-[17px]">
       <span className="flex items-baseline justify-between gap-2">
@@ -125,6 +127,7 @@ export function CartaoOS({ o, semNome, semTipo, avancar }: { o: Ordem; semNome?:
       <span className="block truncate text-tinta-2">{o.tipo === "conserto" && !semTipo && <b className="text-tinta">Conserto: </b>}{o.resumo || "Nenhum serviço anotado"}</span>
       <span className="mt-2 flex flex-wrap gap-x-3.5 gap-y-0.5 text-[16px] font-semibold">
         <span className={o.atrasada ? "text-alerta" : ""}>{prazo(o)}</span>
+        {parado > 0 && <span className="text-alerta">Aberto há {parado} dias</span>}
         {quitada(o) ? <span className="text-marca">Pago</span> : o.saldo_restante > 0 ? <span>Falta {dinheiro(o.saldo_restante)}</span>
           : o.status !== "cancelada" && <span className="font-normal text-tinta-2">Sem valor</span>}
       </span>
