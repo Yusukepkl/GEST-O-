@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { MarcaDaOtica } from "@/components/marca";
 import { JanelaEntregar } from "@/components/receber";
 import { CartaoOS, Espera, Seta, erroTexto, recado, semMovimento, useDados } from "@/components/ui";
 import { JanelaZap } from "@/components/zap";
@@ -95,6 +96,7 @@ export function Bancada({ tipo, aviso }: { tipo: TipoOS; aviso?: ReactNode }) {
 
   return <>
     <header className="cabeca">
+      <MarcaDaOtica className="mb-2 lg:hidden" />
       <div className="-mr-2 flex items-center gap-1"><h1 className="flex-1 text-[30px] min-[360px]:text-[34px]">{conserto ? "Consertos" : "Oficina"}</h1>
         {conserto ? <Link href="/os/nova?tipo=conserto" className="mr-2 inline-flex min-h-11 items-center rounded-[14px] bg-white px-4 text-[16px] font-bold whitespace-nowrap text-marca">Novo conserto</Link>
         : <><Link href="/os" className="inline-flex min-h-11 items-center px-2 text-[16px] whitespace-nowrap font-semibold text-[#d3ebe3]">Todas as OS</Link>

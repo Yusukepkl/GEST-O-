@@ -14,6 +14,7 @@ Leia `.claude/skills/otica-regras-negocio/SKILL.md` antes de mexer em tabelas, t
 - Mensalidade das óticas: `app_private.assinaturas` (valor e dia) e `app_private.mensalidades` (uma linha por mês pago ou dispensado; mês sem linha está em aberto). Só o dono do sistema, só pelas RPCs. Atraso nunca suspende sozinho; mês sem acesso não é cobrado.
 - `ordens_servico.tipo` separa `grau` de `conserto`. Conserto só tem `aguardando`, `pronto` e `entregue` (o banco recusa as outras); nas telas, a sequência vem de `fluxoDe(tipo)`. OS com lente e conserto juntos é de grau.
 - Atualização ao vivo: `useDados(buscar, chave, true)` busca de novo quando `ordens_servico` ou `pagamentos` mudam (`aoMudar`, um canal só). Outra tabela só entra com migração na publicação `supabase_realtime`.
+- Marca da ótica: nome, logo e contato ficam em `configuracoes`; o logo, no bucket privado `marcas`, em `{empresa_id}/`. O comprovante (`src/lib/comprovante.ts`) é montado no aparelho e nunca é enviado; não leva receita nem anotações internas.
 - `src/lib/legado.ts` converte o backup da página antiga. Os ids são fixos: não mude `idFixo`.
 - Regra da loja: OS entregue conta como paga. A entrega oferece receber o saldo; liberar com saldo é a exceção.
 - Visual moderno e limpo (`globals.css`): verde é a marca, magenta só para alerta. O dono não quer imitação do talão de papel.
