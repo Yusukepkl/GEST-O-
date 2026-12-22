@@ -5,10 +5,10 @@ import { Espera, Seta, Valor, recado, useDados } from "@/components/ui";
 import { JanelaZap } from "@/components/zap";
 import { listarOrdens, pagamentosEntre } from "@/lib/dados";
 import { data, dataCurta, dinheiro } from "@/lib/formato";
-import { ANTERIOR, MODOS, colunas, faixa, somar, type Modo } from "@/lib/periodo";
-import { FORMA, type Forma, type Ordem } from "@/lib/tipos";
+import { ANTERIOR, MODOS, colunas, faixa, fechar, somar, type Modo } from "@/lib/periodo";
+import { FORMA, type Ordem } from "@/lib/tipos";
 
-const FORMAS = Object.keys(FORMA) as Forma[];
+const semCifra = (v: number) => (v ? v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0");
 const PAGINA = 30;
 
 export default function Caixa() {
@@ -28,14 +28,17 @@ export default function Caixa() {
 
   const ir = (m: Modo, k: number) => { setTodos(false); setPeriodo({ modo: m, n: Math.min(0, k) }); };
   const { pagos, devem, atual } = dados, carregando = dados.chave !== chave;
-  const total = somar(pagos), aReceber = devem.reduce((s, o) => s + o.saldo_restante, 0);
-  const formas = FORMAS.map((f) => [f, somar(pagos.filter((p) => p.forma_pagamento === f))] as const).filter(([f, v]) => v > 0 || f !== "outro");
+  const f = fechar(pagos), total = f.total, aReceber = devem.reduce((s, o) => s + o.saldo_restante, 0);
+  const cartoes = `crédito ${dinheiro(f.credito)}, débito ${dinheiro(f.debito)}`;
+  const formas: [string, number, string?][] = [["Pix", f.pix], ["Cartão", f.cartao, f.cartao > 0 ? cartoes : undefined], ["Dinheiro", f.dinheiro]];
+  if (f.outro > 0) formas.push(["Outro", f.outro]);
   const maiorForma = Math.max(1, ...formas.map(([, v]) => v));
   const barras = colunas(dados.modo, dados.n, pagos), alto = Math.max(1, ...barras.map((b) => b.valor));
+  const dias = dados.modo !== "mes" ? [] : barras.filter((b) => b.valor > 0).map((b) => { const d = faixa("dia", b.n); return { ...b, de: d.de, f: fechar(pagos.filter((p) => p.pago_em >= d.de && p.pago_em < d.ate)) }; });
   const visiveis = todos ? pagos : pagos.slice(0, PAGINA);
 
   const copiar = async () => {
-    const texto = [`Fechamento do caixa: ${atual.nome}${dados.modo === "dia" ? ` (${data(atual.de)})` : ""}`, `Total: ${dinheiro(total)}`, ...formas.map(([f, v]) => `${FORMA[f]}: ${dinheiro(v)}`), `Recebimentos: ${pagos.length}`].join("\n");
+    const texto = [`Fechamento do caixa: ${atual.nome}${dados.modo === "dia" ? ` (${data(atual.de)})` : ""}`, `Total: ${dinheiro(total)}`, ...formas.map(([nome, v, partes]) => `${nome}: ${dinheiro(v)}${partes ? ` (${partes})` : ""}`), `Recebimentos: ${pagos.length}`].join("\n");
     try { await navigator.clipboard.writeText(texto); recado("Fechamento copiado"); } catch { recado("O navegador não deixou copiar."); }
   };
   const csv = () => {
@@ -72,10 +75,18 @@ export default function Caixa() {
 
     <div className={`mx-auto max-w-[640px] px-1 transition-opacity ${carregando ? "opacity-50" : ""}`}>
       {erro && <p className="mt-4 font-semibold text-alerta">{erro} Os valores podem estar desatualizados.</p>}
-      <h2 className="mt-6 mb-3">Como entrou</h2>
-      <div className="grid gap-2.5">{formas.map(([f, v]) => <div key={f} className="grid grid-cols-[78px_1fr_auto] items-center gap-2.5"><span>{FORMA[f]}</span>
-        <span>{v > 0 && <i key={dados.chave} className="faixa block h-3.5 rounded-full bg-marca" style={{ width: `${Math.max(2, (v / maiorForma) * 100)}%` }} />}</span><b className="tabular-nums">{dinheiro(v)}</b></div>)}</div>
+      <h2 className="mt-6 mb-3">{dados.modo === "dia" ? "Fechamento do dia" : dados.modo === "mes" ? "Fechamento do mês" : "Como entrou"}</h2>
+      <div className="grid gap-2.5">{formas.map(([nome, v, partes]) => <div key={nome} className="grid grid-cols-[78px_1fr_auto] items-center gap-x-2.5"><span>{nome}</span>
+        <span>{v > 0 && <i key={dados.chave} className="faixa block h-3.5 rounded-full bg-marca" style={{ width: `${Math.max(2, (v / maiorForma) * 100)}%` }} />}</span><b className="tabular-nums">{dinheiro(v)}</b>
+        {partes && <span className="col-span-2 col-start-2 block text-[15px] text-tinta-2 tabular-nums first-letter:uppercase">{partes}</span>}</div>)}</div>
       <div className="mt-5 grid grid-cols-2 gap-2"><button className="botao px-2" onClick={() => void copiar()}>Copiar fechamento</button><button className="botao px-2" disabled={!pagos.length} onClick={csv}>Baixar planilha</button></div>
+
+      {dias.length > 0 && <><h2 className="mt-8 mb-2">Dia a dia</h2>
+        <div className="grid grid-cols-[2.9rem_1fr_1fr_1fr_1.1fr] gap-x-1.5 pb-1.5 text-right text-[14px] text-tinta-2" aria-hidden="true"><span className="text-left">Dia</span><span>Pix</span><span>Cartão</span><span>Dinheiro</span><span>Total</span></div>
+        {dias.map((d) => <button key={d.n} onClick={() => ir("dia", d.n)} aria-label={`${d.nome}: Pix ${dinheiro(d.f.pix)}, cartão ${dinheiro(d.f.cartao)}, dinheiro ${dinheiro(d.f.dinheiro)}, total ${dinheiro(d.f.total)}`}
+          className="grid min-h-12 w-full grid-cols-[2.9rem_1fr_1fr_1fr_1.1fr] items-center gap-x-1.5 border-t border-linha text-right text-[14px] tabular-nums min-[390px]:text-[15px]">
+          <span className="text-left font-semibold text-marca">{dataCurta(d.de)}</span>{[d.f.pix, d.f.cartao, d.f.dinheiro].map((v, i) => <span key={i} className={v ? "" : "text-tinta-2"}>{semCifra(v)}</span>)}<b>{semCifra(d.f.total)}</b></button>)}
+        {f.outro > 0 && <p className="mt-2 text-[15px] text-tinta-2">O total inclui {dinheiro(f.outro)} em outras formas.</p>}</>}
 
       <h2 className="mt-8 mb-2">Recebimentos</h2>
       {visiveis.map((p) => <Link key={p.id} href={`/os/${p.os_id}`} className="flex items-center justify-between gap-3.5 border-t border-linha py-3"><span className="min-w-0"><strong className="block truncate text-[18px]">{p.clientes.nome}</strong>
