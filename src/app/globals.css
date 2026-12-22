@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* As skills trazem HTML de exemplo; sem isto o Tailwind gera CSS para elas. */
+@source not "../../.claude";
 
 /* Verde e magenta sao os reflexos de uma lente com antirreflexo: verde e a marca, magenta e so para alerta. */
 @theme {
