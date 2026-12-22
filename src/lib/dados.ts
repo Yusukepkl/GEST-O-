@@ -188,8 +188,12 @@ export const registrarAviso = async (o: Ordem, evento: Evento) => {
 
 /* oticas: so o dono do sistema */
 export const listarEmpresas = async () => ok(await sb.rpc("listar_empresas")) as Empresa[];
-export type CadastroEmpresa = Pick<Empresa, "nome" | "responsavel" | "telefone" | "email">;
-export const cadastrarEmpresa = async (e: CadastroEmpresa) => { ok(await sb.from("empresas").insert(e)); };
+export type CadastroEmpresa = Pick<Empresa, "nome" | "responsavel" | "telefone">;
+export const cadastrarEmpresa = async (e: CadastroEmpresa) => (ok(await sb.from("empresas").insert(e).select("id").single()) as { id: string }).id;
+/** Link para a otica cadastrar e-mail e senha. Vale 7 dias, uma vez; o login antigo, se houver, sai. */
+export const criarConvite = async (empresa: string) =>
+  `${window.location.origin}/entrar#convite=${ok(await sb.rpc("criar_convite", { p_empresa: empresa }))}`; // depois do # nada vai para o servidor
+export const cancelarConvite = async (empresa: string) => { ok(await sb.rpc("cancelar_convite", { p_empresa: empresa })); };
 export const salvarEmpresa = async (id: string, e: Partial<CadastroEmpresa & { ativa: boolean }>) => {
   const r = ok(await sb.from("empresas").update(e).eq("id", id).select("id")) as unknown[];
   if (!r.length) throw new Error("Só o dono do sistema muda o cadastro das óticas.");

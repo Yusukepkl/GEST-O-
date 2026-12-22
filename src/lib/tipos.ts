@@ -1,10 +1,12 @@
 export type Status = "aguardando" | "laboratorio" | "montagem" | "pronto" | "entregue" | "cancelada";
+/** Conserto tem numeracao e caixa junto com as outras OS, mas so tres etapas. */
+export type TipoOS = "grau" | "conserto";
 export type Forma = "pix" | "dinheiro" | "credito" | "debito" | "outro";
 export type TipoItem = "lente" | "armacao" | "servico" | "outro";
 export type Evento = "confirmacao" | "pronto" | "cobranca";
 
 export interface Ordem {
-  id: string; numero_os: number; cliente_id: string; status: Status; nome_na_os: string | null;
+  id: string; numero_os: number; tipo: TipoOS; cliente_id: string; status: Status; nome_na_os: string | null;
   aberta_em: string; previsao_entrega: string | null; entregue_em: string | null;
   valor_total: number; observacoes: string | null; created_at: string;
   cliente_nome: string; telefone: string | null;
@@ -39,11 +41,11 @@ export interface Perfil { user_id: string; nome: string; email: string; papel: "
 export interface Cadastro { nome_contato: string; endereco: string; bairro: string; cidade: string; observacoes: string }
 /** Quem entrou, de qual otica e em que situacao. */
 export interface Acesso extends Perfil {
-  admin: boolean; empresa_nome: string; empresa_ativa: boolean; whatsapp_liberado: boolean; contato_nome: string; contato_telefone: string | null;
+  admin: boolean; empresa_nome: string; empresa_ativa: boolean; aguardando: boolean; whatsapp_liberado: boolean; contato_nome: string; contato_telefone: string | null;
 }
 export interface Empresa {
   id: string; nome: string; responsavel: string; telefone: string | null; email: string | null;
-  ativa: boolean; suspensa_em: string | null; principal: boolean; created_at: string; tem_conta: boolean;
+  ativa: boolean; suspensa_em: string | null; principal: boolean; created_at: string; tem_conta: boolean; convite_vence_em: string | null;
 }
 export interface Contato { contato_nome: string; contato_telefone: string | null }
 export interface Config {
@@ -51,6 +53,7 @@ export interface Config {
 }
 
 export const FLUXO: Status[] = ["aguardando", "laboratorio", "montagem", "pronto", "entregue"];
+export const fluxoDe = (t: TipoOS): Status[] => (t === "conserto" ? ["aguardando", "pronto", "entregue"] : FLUXO);
 export const ETAPA: Record<Status, string> = {
   aguardando: "Aguardando", laboratorio: "Laboratório", montagem: "Montagem",
   pronto: "Pronto", entregue: "Entregue", cancelada: "Cancelada",

@@ -11,6 +11,7 @@ const FILTROS: [string, string, (o: Ordem) => boolean][] = [
   ["andamento", "Em andamento", (o) => ["aguardando", "laboratorio", "montagem"].includes(o.status)],
   ["prontas", "Prontas", (o) => o.status === "pronto"],
   ["entregues", "Entregues", (o) => o.status === "entregue"],
+  ["consertos", "Consertos", (o) => o.tipo === "conserto"],
   ["atrasadas", "Atrasadas", (o) => o.atrasada],
   ["receber", "Falta receber", (o) => o.saldo_restante > 0],
   ["canceladas", "Canceladas", (o) => o.status === "cancelada"],

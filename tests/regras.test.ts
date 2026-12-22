@@ -50,6 +50,13 @@ test("importacao da pagina antiga", () => {
   assert.match(conv({ telefone: "98888-7777" }).ordens_servico[0].observacoes, /98888-7777/, "telefone sem DDD nao se perde");
 });
 
+test("importacao: OS so de conserto", () => {
+  const c = conv({ servicos: [{ id: "1", desc: "1 conserto de charneira", status: "LABORATORIO" }] });
+  assert.deepEqual([c.ordens_servico[0].tipo, c.ordens_servico[0].status, c.os_itens[0].etapa], ["conserto", "aguardando", "aguardando"]);
+  const m = conv({ servicos: [{ id: "1", desc: "Conserto", status: "LABORATORIO" }, { id: "2", desc: "Lente", status: "LABORATORIO" }] });
+  assert.deepEqual([m.ordens_servico[0].tipo, m.ordens_servico[0].status], ["grau", "laboratorio"], "com lente junto continua grau");
+});
+
 test("caixa: dia, semana, mes e ano", () => {
   const base = "2026-12-22"; // terca
   assert.deepEqual(faixa("dia", -1, base), { de: "2026-12-21", ate: "2026-12-22", nome: "Ontem" });

@@ -132,6 +132,8 @@ export function converterLegado(b: { ordens: any[]; clientes: any[] }): Backup {
       && !(cli.observacoes ?? "").includes(o.telefone.trim()) ? `Telefone na OS: ${o.telefone.trim()}` : null;
     const id = idFixo(`os:${o.id}`), servicos: any[] = o.servicos ?? [];
     const etapas = servicos.map((x) => ETAPAS[x.status] ?? "aguardando");
+    const conserto = !o.receita && servicos.length > 0 && servicos.every((x) => /consert/i.test(x.desc ?? ""));
+    if (conserto) etapas.forEach((e, i) => { if (e !== "pronto") etapas[i] = "aguardando"; }); // conserto nao passa por laboratorio nem montagem
     const status: Status = o.entregue ? "entregue" : etapas.length ? ORDEM[Math.min(...etapas.map((e) => ORDEM.indexOf(e)))] : "aguardando";
     const pgs = pagamentosDe(o, id, cli.id);
     s.pagamentos.push(...pgs);
@@ -139,7 +141,7 @@ export function converterLegado(b: { ordens: any[]; clientes: any[] }): Backup {
     const misto = !o.entregue && new Set(etapas).size > 1
       && "Etapa de cada serviço na importação: " + servicos.map((x, i) => `${x.desc} (${etapas[i]})`).join(", ");
     s.ordens_servico.push({
-      id, numero_os: numero, cliente_id: cli.id, status, nome_na_os: txt(o.nomeOS),
+      id, numero_os: numero, cliente_id: cli.id, tipo: conserto ? "conserto" : "grau", status, nome_na_os: txt(o.nomeOS),
       data_abertura: dia(o.abertura) ?? dia(o.criadoEm), previsao_entrega: dia(o.previsao),
       entregue_em: o.entregue ? o.entregueEm ?? o.criadoEm : null, valor_total: Number(o.pagamento?.total) || 0,
       observacoes: junta(txt(o.obs), outroTelefone, misto, !pgs.length && !!txt(o.pagamento?.obs) && `Pagamento: ${o.pagamento.obs.trim()}`),
