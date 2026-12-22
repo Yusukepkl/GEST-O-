@@ -19,6 +19,7 @@ export async function proxy(request: NextRequest) {
     },
   );
   const { data: { user } } = await supabase.auth.getUser();
+  if (request.nextUrl.pathname === "/nova-senha") return response; // o link do e-mail cria a sessao na propria tela
   const noLogin = request.nextUrl.pathname === "/entrar";
   if (!user === noLogin) return response;
   const destino = NextResponse.redirect(new URL(user ? "/" : "/entrar", request.url));
