@@ -8,18 +8,20 @@ INSTALADAS
   https://github.com/a-barzanti/SupabaseAuthKit
 - Evolution API (int-evolution-api), do Evo Nexus
   https://github.com/evolution-foundation/evo-nexus/blob/main/.claude/skills/int-evolution-api/SKILL.md
-- WhatsApp Business API, WhatsTeam (whatsteam-setup, whatsteam-messaging, whatsteam-webhooks)
+- WhatsApp Business API, WhatsTeam (pasta whatsteam-*)
   https://github.com/whatsteamhq/whatsapp-claude-skills
   Atencao: funciona pelo servico WhatsTeam, que exige conta propria. O sistema nao depende dele.
 - Superpowers (15 skills de processo)
   https://github.com/obra/superpowers
-- Claude Skills Archive (nextjs, tailwind-patterns, tanstack-table, zustand-state-management)
+- Claude Skills Archive (nextjs, tailwind-patterns, tailwind-v4-shadcn, react-hook-form-zod,
+  tanstack-query, tanstack-table, zustand-state-management)
   https://github.com/evolv3ai/claude-skills-archive
 
 SO REFERENCIA (listas de links ou pacotes grandes, sem uso direto aqui)
 - Evo Nexus, repositorio completo: https://github.com/evolution-foundation/evo-nexus
   E outro sistema inteiro, com licenca propria. So a skill da Evolution API foi trazida.
 - Superpowers Marketplace: https://github.com/obra/superpowers-marketplace
+  Registrado em .claude/settings.json.
 - Awesome Claude Skills (Travisvn): https://github.com/travisvn/awesome-claude-skills
 - Composio Awesome Claude Skills: https://github.com/ComposioHQ/awesome-claude-skills
 - Topico de sistemas de gestao: https://github.com/topics/project-management-system

@@ -27,7 +27,7 @@ export function JanelaZap({ o, fechar }: { o: Ordem; fechar: () => void }) {
           {TIPOS.filter(([t]) => t !== "cobranca" || o.saldo_restante > 0).map(([t, r]) => <option key={t} value={t}>{r}</option>)}
         </select></label>
       <textarea className="entrada min-h-40" aria-label="Texto da mensagem" value={texto} onChange={(e) => setTexto(e.target.value)} />
-      <a className="botao botao-zap" target="_blank" rel="noopener noreferrer" href={linkWhatsApp(o.telefone, texto)}
+      <a className="botao botao-forte" target="_blank" rel="noopener noreferrer" href={linkWhatsApp(o.telefone, texto)}
         onClick={() => { registrarAviso(o, tipo).catch(() => {}); fechar(); }}>Abrir conversa com {telefone(o.telefone)}</a>
     </div>
   </Janela>;

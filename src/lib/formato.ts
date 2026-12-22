@@ -1,4 +1,4 @@
-import type { Grau } from "./tipos";
+import type { Grau, TipoItem } from "./tipos";
 
 export const dinheiro = (n: number | null | undefined) =>
   (Number(n) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -43,7 +43,6 @@ export function telefone(t: string | null | undefined): string {
 export const normalizar = (t: string | null | undefined) =>
   (t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
-export const numeroOS = (n: number) => String(n).padStart(6, "0");
 
 /** -1.25 -> "-1,25"; 0 -> "Plano" quando esferico */
 export function grau(n: number | null | undefined, plano = false): string {
@@ -71,4 +70,23 @@ export function resumoGrau(g: Grau | null | undefined): string {
   if (g.od_adicao || g.oe_adicao) p.push(`Ad ${grau(g.od_adicao ?? g.oe_adicao)}`);
   if (!od && !oe && (g.od_perto || g.oe_perto)) p.push(`Perto OD ${g.od_perto || "sem anotação"}, OE ${g.oe_perto || "sem anotação"}`);
   return p.join("  ");
+}
+
+/** O tipo do item sai da propria descricao: uma pergunta a menos no balcao. */
+export function adivinharTipo(descricao: string): TipoItem {
+  if (/lente|multi|vis[aã]o|foto|blue|bifocal/i.test(descricao)) return "lente";
+  return /arma[cç]/i.test(descricao) ? "armacao" : "servico";
+}
+export const somarDias = (ymd: string, n: number) => {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+const FERIADOS = ["01-01", "04-21", "05-01", "09-07", "10-12", "11-02", "11-15", "11-20", "12-25"];
+/** Prazo sugerido; a loja fecha nos feriados, entao passa para o dia seguinte. */
+export function prazoEm(dias: number, de = hoje()): string {
+  let d = somarDias(de, dias);
+  while (FERIADOS.includes(d.slice(5))) d = somarDias(d, 1);
+  return d;
 }

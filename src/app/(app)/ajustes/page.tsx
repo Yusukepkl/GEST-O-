@@ -54,7 +54,7 @@ export default function Ajustes() {
         <Campo rotulo="Nome da loja"><Texto required valor={c.nome_loja} mudar={(v) => setC({ ...c, nome_loja: v })} /></Campo>
         {MSG.map(([k, r]) => <Campo key={k} rotulo={r}><textarea className="entrada" required value={c[k]} onChange={(e) => setC({ ...c, [k]: e.target.value })} /></Campo>)}
         <p className="text-tinta-2">O sistema troca {"{nome}, {loja}, {os}, {servico}, {previsao}, {saldo} e {valor_saldo}"} pelos dados da OS. {"{saldo}"} só aparece quando falta pagar.</p>
-        <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-6 shrink-0 accent-caneta" checked={c.whatsapp_automatico} onChange={(e) => setC({ ...c, whatsapp_automatico: e.target.checked })} />
+        <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-6 shrink-0 accent-marca" checked={c.whatsapp_automatico} onChange={(e) => setC({ ...c, whatsapp_automatico: e.target.checked })} />
           <span>Avisar o cliente sozinho quando a OS ficar pronta <span className="block text-tinta-2">Precisa da Evolution API configurada no Supabase.</span></span></label>
         <button className="botao botao-forte" disabled={ocupado}>Salvar ajustes</button>
       </form>
@@ -63,7 +63,7 @@ export default function Ajustes() {
           <span><strong className="block">{p.email}</strong>{p.id === eu.id ? "Você, administrador" : p.ativo ? (p.papel === "admin" ? "Administrador" : "Operador") : "Esperando liberação"}</span>
           {p.id !== eu.id && <span className="flex gap-4">
             {p.ativo && <button className="elo" disabled={ocupado} onClick={() => fazer(async () => { await salvarPerfil(p.id, { papel: p.papel === "admin" ? "operador" : "admin" }); await recarregar(); })}>{p.papel === "admin" ? "Tornar operador" : "Tornar administrador"}</button>}
-            <button className={p.ativo ? "elo text-numero" : "botao"} disabled={ocupado} onClick={() => fazer(async () => { await salvarPerfil(p.id, { ativo: !p.ativo }); await recarregar(); }, p.ativo ? "Acesso bloqueado." : "Acesso liberado.")}>{p.ativo ? "Bloquear" : "Liberar"}</button></span>}
+            <button className={p.ativo ? "elo text-alerta" : "botao"} disabled={ocupado} onClick={() => fazer(async () => { await salvarPerfil(p.id, { ativo: !p.ativo }); await recarregar(); }, p.ativo ? "Acesso bloqueado." : "Acesso liberado.")}>{p.ativo ? "Bloquear" : "Liberar"}</button></span>}
         </div>)}
       </section></>}
   </div>;

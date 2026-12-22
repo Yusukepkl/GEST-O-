@@ -27,7 +27,7 @@ export interface Anexo { id: string; os_id: string; storage_path: string; tipo_a
 export interface EventoOS { id: string; de: Status | null; para: Status; created_at: string }
 export interface Cliente {
   id: string; nome: string; nome_receita: string | null; nome_contato: string | null; telefone: string | null;
-  endereco: string | null; bairro: string | null; cidade: string | null; observacoes: string | null;
+  observacoes: string | null;
   qtd_os: number; total_gasto: number; saldo_aberto: number; ultima_os: string | null; ultimo_grau: Grau | null;
 }
 export interface Perfil { id: string; nome: string; email: string; papel: "admin" | "operador"; ativo: boolean }

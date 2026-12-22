@@ -33,7 +33,7 @@ function Dioptria({ valor, mudar, nome, padrao }: { valor: string; mudar: (v: st
   const sinal = valor.startsWith("+") ? "+" : valor.startsWith("-") ? "-" : padrao;
   const resto = valor.replace(/^[+-]/, "");
   return <div className="flex">
-    <button type="button" className="w-9 shrink-0 rounded-l border-[1.5px] border-r-0 border-[#8b97ab] bg-talao-claro text-xl font-bold"
+    <button type="button" className="w-9 shrink-0 rounded-l-[10px] border border-r-0 border-[#a9b8b3] bg-claro text-xl font-bold"
       aria-label={`${nome}: sinal ${sinal === "-" ? "negativo" : "positivo"}, tocar para trocar`}
       onClick={() => mudar((sinal === "-" ? "+" : "-") + resto)}>{sinal === "-" ? "−" : "+"}</button>
     <input className="entrada rounded-l-none px-1 text-center" inputMode="decimal" aria-label={nome} value={resto} placeholder="0,00"

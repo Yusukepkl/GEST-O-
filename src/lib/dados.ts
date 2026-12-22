@@ -107,8 +107,8 @@ export const mesclar = async (origem: string, destino: string) => { ok(await sb.
 
 /* caixa */
 export const pagamentosEntre = (de: string, ate: string) =>
-  todas<Pagamento & { ordens_servico: { numero_os: number } }>((a, b) =>
-    sb.from("pagamentos").select("*, ordens_servico(numero_os)").gte("pago_em", de).lt("pago_em", ate)
+  todas<Pagamento & { ordens_servico: { numero_os: number }; clientes: { nome: string } }>((a, b) =>
+    sb.from("pagamentos").select("*, ordens_servico(numero_os), clientes(nome)").gte("pago_em", de).lt("pago_em", ate)
       .order("pago_em", { ascending: false }).order("id").range(a, b));
 export const pagamentosSemData = async () =>
   (ok(await sb.from("pagamentos").select("valor").is("pago_em", null)) as { valor: number }[]).reduce((s, p) => s + p.valor, 0);

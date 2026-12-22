@@ -99,9 +99,6 @@ create table public.clientes (
   nome text generated always as
     (coalesce(nullif(btrim(nome_receita), ''), nullif(btrim(nome_contato), ''), 'Sem nome')) stored,
   telefone text check (telefone ~ '^[1-9][0-9]{9,10}$'),
-  endereco text,
-  bairro text,
-  cidade text,
   observacoes text,
   arquivado_em timestamptz,
   mesclado_em uuid references public.clientes (id),
@@ -279,7 +276,7 @@ cross join lateral (select string_agg(descricao, ', ' order by posicao, id) as r
                     from public.os_itens where os_id = o.id) i;
 
 create view public.v_clientes with (security_invoker = true) as
-select c.id, c.nome, c.nome_receita, c.nome_contato, c.telefone, c.endereco, c.bairro, c.cidade,
+select c.id, c.nome, c.nome_receita, c.nome_contato, c.telefone,
        c.observacoes, c.created_at, t.qtd_os, t.total_gasto, t.saldo_aberto, t.ultima_os,
        (select to_jsonb(r) from public.receitas_graus r
          where r.cliente_id = c.id
@@ -516,8 +513,7 @@ begin
   update public.clientes set
     nome_receita = coalesce(nullif(btrim(d.nome_receita), ''), o.nome_receita),
     nome_contato = coalesce(nullif(btrim(d.nome_contato), ''), o.nome_contato),
-    telefone = coalesce(d.telefone, o.telefone), endereco = coalesce(nullif(btrim(d.endereco), ''), o.endereco),
-    bairro = coalesce(nullif(btrim(d.bairro), ''), o.bairro), cidade = coalesce(nullif(btrim(d.cidade), ''), o.cidade),
+    telefone = coalesce(d.telefone, o.telefone),
     observacoes = nullif(nota, '')
   where id = p_destino;
   update public.clientes set arquivado_em = now(), mesclado_em = p_destino where id = p_origem;
@@ -570,9 +566,9 @@ begin
   if p ->> 'formato' is distinct from 'otica-gestao/1' then raise exception 'Este arquivo não é um backup do sistema.'; end if;
   perform pg_advisory_xact_lock(7302);
 
-  insert into public.clientes (id, nome_receita, nome_contato, telefone, endereco, bairro, cidade, observacoes,
+  insert into public.clientes (id, nome_receita, nome_contato, telefone, observacoes,
                                arquivado_em, mesclado_em, dados_origem, created_at)
-  select id, nome_receita, nome_contato, telefone, endereco, bairro, cidade, observacoes,
+  select id, nome_receita, nome_contato, telefone, observacoes,
          arquivado_em, mesclado_em, dados_origem, coalesce(created_at, now())
   from jsonb_populate_recordset(null::public.clientes, p -> 'clientes') on conflict (id) do nothing;
   get diagnostics n = row_count; r := r || jsonb_build_object('clientes', n);

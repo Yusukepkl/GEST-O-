@@ -4,10 +4,10 @@ Ordens de serviço, clientes, receitas, caixa e WhatsApp da ótica. Feito para o
 
 ## O que tem
 
-- **Oficina:** as OS por etapa (aguardando, laboratório, montagem, pronto), atrasadas em destaque e busca.
+- **Oficina:** atrasadas, a receber e o que entrou hoje, as OS por etapa e busca.
 - **OS:** número sequencial, serviços, receita, fotos, pagamentos parciais e histórico de etapas.
 - **Clientes:** último grau no topo, total gasto, saldo em aberto e mesclagem de cadastros repetidos.
-- **Caixa:** recebido no mês por forma de pagamento e quem ainda deve.
+- **Caixa:** recebido no mês por forma de pagamento quem ainda deve e planilha CSV.
 - **WhatsApp:** mensagem pronta e editável. O aviso automático pela Evolution API é opcional.
 - **Backup:** arquivo único com tudo, inclusive fotos.
 

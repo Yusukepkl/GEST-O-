@@ -19,7 +19,7 @@ export default function Clientes() {
       <span className="flex items-baseline justify-between gap-3"><strong className="text-[19px]">{c.nome}</strong><span className="shrink-0 text-tinta-2">{c.qtd_os} OS</span></span>
       {(c.telefone || c.ultima_os) && <span className="block text-tinta-2">{[telefone(c.telefone), c.ultima_os && `última em ${data(c.ultima_os)}`].filter(Boolean).join(", ")}</span>}
       {c.ultimo_grau && <span className="block tabular-nums">{resumoGrau(c.ultimo_grau)}</span>}
-      {c.saldo_aberto > 0 && <strong className="block text-numero">Deve {dinheiro(c.saldo_aberto)}</strong>}
+      {c.saldo_aberto > 0 && <strong className="block text-alerta">Deve {dinheiro(c.saldo_aberto)}</strong>}
     </Link>)}
     {!lista.length && <p className="py-6 text-center">{dados.length ? "Ninguém com esse nome ou telefone." : "Os clientes entram aqui quando você abre uma OS."}</p>}</div>
   </div>;

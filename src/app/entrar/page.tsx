@@ -30,17 +30,13 @@ export default function Entrar() {
     setAviso("Conta criada. Abra o e-mail de confirmação e depois entre aqui.");
   };
   return <main className="grid min-h-dvh content-center justify-items-center p-4">
-    <form className="talao w-full max-w-md" onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
-      <div className="talao-moldura">
-        <h1 className="px-4 py-5 text-[30px]">Gestão da Ótica</h1>
-        <div className="talao-linha grid gap-4 bg-white p-4">
+    <form className="folha grid w-full max-w-md gap-4 p-6" onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
+          <h1 className="mb-2">Gestão da Ótica</h1>
           <Campo rotulo="E-mail"><Texto type="email" autoComplete="email" required valor={email} mudar={setEmail} /></Campo>
           <Campo rotulo="Senha"><Texto type="password" autoComplete={criar ? "new-password" : "current-password"} required valor={senha} mudar={setSenha} /></Campo>
           {aviso && <p role="alert" className="font-semibold">{aviso}</p>}
           <button className="botao botao-forte" disabled={ocupado}>{criar ? "Criar conta" : "Entrar"}</button>
           <button type="button" className="elo justify-self-center" onClick={() => { setCriar(!criar); setAviso(""); }}>{criar ? "Já tenho conta" : "Criar minha conta"}</button>
-        </div>
-      </div>
     </form>
   </main>;
 }

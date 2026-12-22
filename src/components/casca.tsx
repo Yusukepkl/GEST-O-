@@ -27,9 +27,9 @@ export function Casca({ children }: { children: ReactNode }) {
     <button className="botao botao-forte" onClick={() => void recarregar()}>Já fui liberado</button><button className="botao" onClick={encerrar}>Sair</button></main>;
   const ativo = (h: string) => (h === "/" ? caminho === "/" || caminho.startsWith("/os") : caminho.startsWith(h));
   return <ContextoPerfil.Provider value={perfil}>
-    <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 bg-tinta pb-[env(safe-area-inset-bottom)] text-white lg:inset-y-0 lg:right-auto lg:flex lg:w-52 lg:flex-col lg:gap-1 lg:p-3 lg:pt-6">
+    <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-linha bg-white pb-[env(safe-area-inset-bottom)] text-tinta-2 lg:border-t-0 lg:border-r lg:inset-y-0 lg:right-auto lg:flex lg:w-52 lg:flex-col lg:gap-1 lg:p-3 lg:pt-6">
       {MENU.map((m) => <Link key={m.href} href={m.href} aria-current={ativo(m.href) ? "page" : undefined}
-        className={`flex min-h-15 flex-col items-center justify-center gap-0.5 text-[14px] font-semibold lg:min-h-12 lg:flex-row lg:justify-start lg:gap-3 lg:rounded lg:px-3 lg:text-[17px] ${ativo(m.href) ? "bg-talao text-tinta" : ""}`}>{m.icone}{m.nome}</Link>)}
+        className={`flex min-h-15 flex-col items-center justify-center gap-0.5 text-[14px] font-semibold lg:min-h-12 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-full lg:px-4 lg:text-[17px] ${ativo(m.href) ? "text-marca lg:bg-claro" : ""}`}>{m.icone}{m.nome}</Link>)}
     </nav>
     <main className="mx-auto max-w-[1500px] px-4 pt-[calc(env(safe-area-inset-top)+20px)] pb-28 lg:ml-52 lg:px-8 lg:pb-12">{children}</main>
     <Recados />

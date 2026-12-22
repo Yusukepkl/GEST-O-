@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
-import { dataCurta, dinheiro, hoje, numeroOS, telefone } from "@/lib/formato";
+import { dataCurta, dinheiro, hoje } from "@/lib/formato";
 import { ETAPA, FLUXO, type Ordem, type Status } from "@/lib/tipos";
 
 /* recado curto no rodape */
@@ -13,7 +13,7 @@ export function Recados() {
   useEffect(() => { mostrar = setT; }, []);
   useEffect(() => { if (t) { const x = setTimeout(() => setT(""), 5000); return () => clearTimeout(x); } }, [t]);
   return <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4">
-    {t && <div className="rounded bg-tinta px-4 py-3 font-semibold text-white">{t}</div>}
+    {t && <div className="rounded-full bg-tinta px-5 py-3 font-semibold text-white">{t}</div>}
   </div>;
 }
 
@@ -76,37 +76,40 @@ export function Janela({ titulo, fechar, children }: { titulo: string; fechar: (
   </dialog>;
 }
 
-export function Trilho({ status }: { status: Status }) {
-  const n = FLUXO.indexOf(status);
-  return <div className="trilho" role="img" aria-label={`Etapa: ${ETAPA[status]}`}>{FLUXO.map((s, i) => <i key={s} className={i <= n ? "feito" : ""} />)}</div>;
+/** Lente que se completa conforme a OS avanca; o numero e a etapa, de 1 a 5. */
+export function Lente({ status, tamanho = 44 }: { status: Status; tamanho?: number }) {
+  const n = FLUXO.indexOf(status) + 1, volta = 2 * Math.PI * 18;
+  return <svg width={tamanho} height={tamanho} viewBox="0 0 44 44" role="img" aria-label={n ? `${ETAPA[status]}, etapa ${n} de 5` : ETAPA[status]} className="shrink-0">
+    <circle cx="22" cy="22" r="18" fill={n === 5 ? "var(--color-marca)" : "#fff"} stroke="var(--color-linha)" strokeWidth="5" />
+    {n > 0 && <circle cx="22" cy="22" r="18" fill="none" stroke="var(--color-marca)" strokeWidth="5" strokeDasharray={`${(volta * n) / 5} ${volta}`} transform="rotate(-90 22 22)" />}
+    {n === 5 ? <path d="m14 22.5 6 6 11-12" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      : <text x="22" y="27.5" textAnchor="middle" fontSize="16" fontWeight="700" fill="var(--color-tinta)">{n || "×"}</text>}
+  </svg>;
 }
 
 export const quitada = (o: Ordem) => o.valor_total > 0 && o.saldo_restante === 0 && o.status !== "cancelada";
-function prazo(o: Ordem): string {
+export function prazo(o: Ordem): string {
   if (o.status === "entregue") return `Entregue em ${dataCurta(o.entregue_em && hoje(new Date(o.entregue_em)))}`;
   if (o.status === "cancelada") return "Cancelada";
   if (!o.previsao_entrega) return "Sem previsão";
-  return `${o.atrasada ? "Atrasada, era para" : "Para"} ${dataCurta(o.previsao_entrega)}`;
+  if (o.atrasada) return `Atrasada desde ${dataCurta(o.previsao_entrega)}`;
+  return o.previsao_entrega === hoje() ? "Entrega hoje" : `Entrega ${dataCurta(o.previsao_entrega)}`;
 }
 
-/** O pedido em papel azul, usado em toda lista de OS. */
-export function Talao({ o, semNome }: { o: Ordem; semNome?: boolean }) {
-  return <Link href={`/os/${o.id}`} className={`talao ${o.status === "cancelada" ? "opacity-60" : ""}`}>
-    <div className="talao-moldura">
-      <div className="flex items-baseline justify-between gap-3 px-3 pt-2 pb-1">
-        <span className="font-semibold">{ETAPA[o.status]}</span><span className="numero text-[17px]">{numeroOS(o.numero_os)}</span>
+export function CartaoOS({ o, semNome }: { o: Ordem; semNome?: boolean }) {
+  return <Link href={`/os/${o.id}`} className={`folha flex gap-3 p-4 ${o.status === "cancelada" ? "opacity-60" : ""}`}>
+    <Lente status={o.status} />
+    <div className="min-w-0 flex-1">
+      <div className="flex items-baseline justify-between gap-2">
+        <strong className="truncate text-[18px]">{semNome ? `OS ${o.numero_os}` : o.cliente_nome}</strong>
+        {!semNome && <span className="shrink-0 text-tinta-2 tabular-nums">{o.numero_os}</span>}
       </div>
-      <div className="px-3 pb-2"><Trilho status={o.status} /></div>
-      <div className="talao-linha">
-        {!semNome && <strong className="block text-[19px] leading-tight">{o.cliente_nome}</strong>}
-        <span className="block truncate text-tinta-2">{o.resumo || "Nenhum serviço anotado"}</span>
-        {!semNome && o.telefone && <span className="block text-tinta-2">{telefone(o.telefone)}</span>}
-      </div>
-      <div className="talao-linha flex min-h-11 items-center justify-between gap-2">
-        <span className={o.atrasada ? "font-bold text-numero" : ""}>{prazo(o)}</span>
-        {quitada(o) ? <span className="carimbo">PAGO</span>
-          : o.saldo_restante > 0 ? <strong className="whitespace-nowrap">Resta {dinheiro(o.saldo_restante)}</strong>
-          : o.status !== "cancelada" && <span className="text-tinta-2">Valor não anotado</span>}
+      <span className="block truncate text-tinta-2">{o.resumo || "Nenhum serviço anotado"}</span>
+      <div className="mt-1 flex flex-wrap justify-between gap-x-3">
+        <span className={o.atrasada ? "font-semibold text-alerta" : ""}>{prazo(o)}</span>
+        {quitada(o) ? <span className="font-semibold text-marca">Pago</span>
+          : o.saldo_restante > 0 ? <strong>Falta {dinheiro(o.saldo_restante)}</strong>
+          : o.status !== "cancelada" && <span className="text-tinta-2">Sem valor</span>}
       </div>
     </div>
   </Link>;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lerGrau, lerValor, normalizarTelefone, resumoGrau, telefoneValido } from "../src/lib/formato";
+import { lerGrau, lerValor, normalizarTelefone, prazoEm, resumoGrau, telefoneValido } from "../src/lib/formato";
 import { converterLegado, lerForma } from "../src/lib/legado";
 import { linkWhatsApp, montarMensagem } from "../src/lib/whatsapp";
 
@@ -11,6 +11,11 @@ test("valores e telefones brasileiros", () => {
   assert.equal(lerValor(""), null);
   assert.equal(normalizarTelefone("+55 (21) 98888-7777"), "21988887777");
   assert.ok(!telefoneValido("98888-7777"));
+});
+
+test("prazo sugerido nao cai em feriado", () => {
+  assert.equal(prazoEm(3, "2026-12-22"), "2026-12-26");
+  assert.equal(prazoEm(7, "2026-12-22"), "2026-12-29");
 });
 
 test("graus", () => {
