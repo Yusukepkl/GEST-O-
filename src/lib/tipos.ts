@@ -47,6 +47,12 @@ export interface Empresa {
   id: string; nome: string; responsavel: string; telefone: string | null; email: string | null;
   ativa: boolean; suspensa_em: string | null; principal: boolean; created_at: string; tem_conta: boolean; convite_vence_em: string | null;
 }
+export interface MensalidadePaga { id: string; competencia: string; valor: number; forma: Forma; pago_em: string }
+/** Sem valor, a otica nao e cobrada. "competencia" e "vence_em" sao do mes em aberto mais antigo. */
+export interface Mensalidade {
+  empresa_id: string; valor: number | null; dia: number | null; competencia: string | null; vence_em: string | null;
+  vencidas: number; abertas_no_mes: number; suspensa: boolean; pagas: MensalidadePaga[];
+}
 export interface Contato { contato_nome: string; contato_telefone: string | null }
 export interface Config {
   nome_loja: string; msg_confirmacao: string; msg_pronto: string; msg_cobranca: string; whatsapp_automatico: boolean;

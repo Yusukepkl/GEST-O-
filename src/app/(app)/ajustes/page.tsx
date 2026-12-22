@@ -46,7 +46,7 @@ export default function Ajustes() {
 
   return <div className="mx-auto grid max-w-3xl gap-4">
     <div className="flex items-center justify-between"><h1>Ajustes</h1><button className="elo" onClick={async () => { await sair(); window.location.href = "/entrar"; }}>Sair da conta</button></div>
-    {eu.admin && <Link href="/oticas" className="folha flex items-center justify-between gap-3"><span><strong className="block">Óticas</strong><span className="text-tinta-2">Cadastrar uma ótica, suspender ou liberar o acesso.</span></span><Seta className="size-6 shrink-0 text-marca" /></Link>}
+    {eu.admin && <Link href="/oticas" className="folha flex items-center justify-between gap-3"><span><strong className="block">Óticas</strong><span className="text-tinta-2">Mensalidades, convites e acesso de cada ótica.</span></span><Seta className="size-6 shrink-0 text-marca" /></Link>}
     <Link href="/nova-senha" className="folha flex items-center justify-between gap-3"><span><strong className="block">Trocar minha senha</strong><span className="text-tinta-2">{eu.email}</span></span><Seta className="size-6 shrink-0 text-marca" /></Link>
     {!dono && <p className="folha">Só o dono muda os ajustes e baixa o backup.</p>}
     {dono && <>
