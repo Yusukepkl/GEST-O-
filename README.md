@@ -17,7 +17,7 @@ Este repositório é público e não guarda dados de clientes. Eles ficam no Sup
 
 ## Publicar no Vercel
 
-1. Importe este repositório no Vercel e cadastre as duas variáveis de `.env.example`, em Settings, Environment Variables. Enquanto o `.env` com os valores públicos estiver aqui, o site também sobe sem elas.
+1. Importe este repositório no Vercel e cadastre as duas variáveis de `.env.example`, em Settings, Environment Variables. Sem elas o site não sobe.
 2. No Supabase, em Authentication, URL Configuration, coloque o endereço do site em **Site URL** e o mesmo endereço seguido de `/**` em **Redirect URLs**. Sem isso, os links de confirmação e de senha nova abrem o lugar errado.
 3. Em Authentication, Sign In / Providers, Email, deixe **Confirm email** ligado. Sem isso, alguém poderia criar a conta usando o e-mail de outra pessoa.
 4. Antes de cadastrar outras óticas, configure um servidor de e-mail próprio em Authentication, Emails, SMTP Settings. O envio padrão do Supabase é só para teste.
@@ -30,7 +30,7 @@ Em Ajustes, toque em **Importar arquivo** e escolha o backup. Também serve o ba
 
 ## Usar outro projeto Supabase
 
-Aplique `supabase/migrations/` em ordem, troque os dois valores do `.env` e publique a função `aviso-pronto`. A primeira conta criada vira a do dono; para reservar esse lugar, grave antes o e-mail do dono em `app_private.donos`.
+Aplique `supabase/migrations/` em ordem, troque as duas variáveis na Vercel e publique a função `aviso-pronto`. A primeira conta criada vira a do dono; para reservar esse lugar, grave antes o e-mail do dono em `app_private.donos`.
 
 ## Aviso automático (opcional)
 
@@ -38,4 +38,4 @@ Precisa de um servidor da [Evolution API](https://github.com/EvolutionAPI/evolut
 
 ## Desenvolver
 
-`npm install`, `npm run dev`. Testes: `npm test` e `bash supabase/tests/rodar.sh`.
+Copie `.env.example` para `.env.local` com os valores do seu projeto. Depois, `npm install` e `npm run dev`. Testes: `npm test` e `bash supabase/tests/rodar.sh`.
