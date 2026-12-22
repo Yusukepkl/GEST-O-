@@ -38,3 +38,13 @@ export function JanelaReceber({ o, fechar, feito }: { o: Ordem; fechar: () => vo
     </form>
   </Janela>;
 }
+
+/** Na entrega com saldo: receber o restante e o caminho normal; liberar devendo e a excecao. */
+export function JanelaEntregar({ resta, ocupado, fechar, receber, liberar }: { resta: number; ocupado: boolean; fechar: () => void; receber: (f: Forma) => void; liberar: () => void }) {
+  const [forma, setForma] = useState<Forma>("pix");
+  return <Janela titulo={`Ainda resta ${dinheiro(resta)}`} fechar={fechar}><div className="grid gap-4">
+    <p>Como o cliente pagou o restante?</p><EscolhaForma forma={forma} mudar={setForma} />
+    <button className="botao botao-forte min-h-14" disabled={ocupado} onClick={() => receber(forma)}>Receber {dinheiro(resta)} e entregar</button>
+    <button className="elo justify-self-center" disabled={ocupado} onClick={liberar}>Entregar com saldo em aberto</button>
+  </div></Janela>;
+}

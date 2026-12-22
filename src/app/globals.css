@@ -4,22 +4,30 @@
 
 /* Verde e magenta sao os reflexos de uma lente com antirreflexo: verde e a marca, magenta e so para alerta. */
 @theme {
-  --color-fundo: #f3f6f5;
-  --color-claro: #dcf1ea;
-  --color-linha: #d9e1de;
+  --color-fundo: #f1f5f3;
+  --color-claro: #e3f1ec;
+  --color-linha: #d5dfdb;
   --color-tinta: #10231e;
   --color-tinta-2: #52655f;
   --color-marca: #0b5f4d;
+  --color-marca-2: #07483a;
   --color-alerta: #b3124f;
-  --font-sans: var(--font-texto, "DM Sans"), system-ui, sans-serif;
+  --font-sans: var(--font-texto, "Hanken Grotesk"), system-ui, sans-serif;
 }
 
+@keyframes sobe { from { transform: scaleY(0); } }
+@keyframes cresce { from { transform: scaleX(0); } }
+@keyframes entra { from { opacity: 0; transform: translateY(16px); } }
+@keyframes folha { from { transform: translateY(100%); } }
+
 @layer base {
+  :root { --sai: cubic-bezier(.23, 1, .32, 1); }
   html { color-scheme: light; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-  body { background: var(--color-fundo); color: var(--color-tinta); font-size: 17px; line-height: 1.4; }
-  h1, h2 { font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
-  h1 { font-size: 28px; }
-  h2 { font-size: 19px; }
+  body { overflow-x: clip; background: var(--color-fundo); color: var(--color-tinta); font-size: 17px; line-height: 1.4; }
+  h1, h2, h3 { font-weight: 750; letter-spacing: -0.02em; line-height: 1.12; text-wrap: balance; }
+  h1 { font-size: 30px; }
+  h2 { font-size: 21px; }
+  button, a { touch-action: manipulation; }
   button, select, summary, [role="button"] { cursor: pointer; }
   button:disabled { cursor: default; opacity: .45; }
   :focus-visible { outline: 3px solid var(--color-marca); outline-offset: 2px; }
@@ -28,10 +36,10 @@
 }
 
 @layer components {
-  .folha { background: #fff; border-radius: 16px; padding: 18px; }
+  .folha { background: #fff; border-radius: 18px; padding: 18px; }
   .botao { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 8px 18px;
-    border-radius: 24px; font-weight: 600; text-align: center; background: var(--color-claro); color: var(--color-marca); }
-  .botao:active { filter: brightness(.94); }
+    border-radius: 16px; font-weight: 700; text-align: center; transition: transform .16s var(--sai); background: var(--color-claro); color: var(--color-marca); }
+  .botao:active { transform: scale(.97); }
   .botao-forte { background: var(--color-marca); color: #fff; }
   .botao-perigo { background: #fbe3ec; color: var(--color-alerta); }
   .elo { color: var(--color-marca); font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
@@ -39,12 +47,37 @@
 
   .campo { display: block; }
   .campo > span { display: block; font-weight: 600; font-size: 15px; margin-bottom: 5px; }
-  .entrada { width: 100%; min-width: 0; min-height: 50px; padding: 8px 14px; border: 1px solid #a9b8b3; border-radius: 10px; background: #fff; color: var(--color-tinta); appearance: none; }
+  .entrada { width: 100%; min-width: 0; min-height: 50px; padding: 8px 14px; border: 1.5px solid #a9b8b3; border-radius: 12px; background: #fff; color: var(--color-tinta); appearance: none; }
   .entrada::placeholder { color: #71827d; }
   textarea.entrada { min-height: 88px; }
   select.entrada { padding-right: 34px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%2310231e' stroke-width='2'%3E%3Cpath d='m1 1 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center; }
 
-  .janela { width: min(560px, 100%); max-width: none; max-height: 92dvh; margin: auto auto 0; padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); background: #fff; color: var(--color-tinta); border-radius: 22px 22px 0 0; overflow-y: auto; }
+  /* faixa verde do topo, de ponta a ponta */
+  .cabeca { background: var(--color-marca); color: #fff; margin: calc(-20px - env(safe-area-inset-top)) -16px 0; padding: calc(22px + env(safe-area-inset-top)) 20px 0; }
+  .cabeca :focus-visible { outline-color: #fff; }
+  @media (min-width: 64rem) { .cabeca { margin: -20px -32px 0; padding: 28px 32px 0; } }
+
+  /* etapas da Oficina: no celular, colunas que passam com o dedo */
+  .trilho { display: flex; align-items: flex-start; margin-inline: -16px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .trilho::-webkit-scrollbar { display: none; }
+  .trilho > section { flex: 0 0 100%; min-width: 0; padding: 16px 16px 0; scroll-snap-align: start; scroll-snap-stop: always; }
+  @media (min-width: 64rem) { .trilho { margin-inline: -10px; overflow: visible; } .trilho > section { flex: 1 1 25%; padding: 22px 10px 0; } }
+
+  .barra { transform-origin: 50% 100%; animation: sobe .46s var(--sai) backwards; }
+  .faixa { transform-origin: 0 50%; animation: cresce .56s var(--sai) backwards; }
+  .entra { animation: entra .38s var(--sai) backwards; }
+
+  /* oculos que se montam conforme a etapa */
+  .oculos { overflow: visible; }
+  .oculos g, .oculos path { transition: transform .8s var(--sai), opacity .45s ease-out; }
+  .oculos .cheio, .oculos .lentes, .oculos .hastes, .oculos .brilho { opacity: 0; }
+  .oculos .lentes { transform: translateY(40px); }
+  .oculos .brilho { transform: translateX(-40px); }
+  .oculos[data-pronto="true"] :is(.cheio, .lentes, .hastes, .brilho) { opacity: 1; transform: none; }
+
+  .janela { width: min(560px, 100%); max-width: none; max-height: 92dvh; margin: auto auto 0; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); background: #fff; color: var(--color-tinta); border-radius: 26px 26px 0 0; overflow-y: auto; overscroll-behavior: contain; animation: folha .44s cubic-bezier(.32, .72, 0, 1); }
   .janela::backdrop { background: rgb(16 35 30 / .5); }
-  @media (min-width: 640px) { .janela { margin: auto; border-radius: 22px; } }
+  @media (min-width: 640px) { .janela { margin: auto; border-radius: 26px; } }
 }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

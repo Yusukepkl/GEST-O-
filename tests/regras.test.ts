@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lerGrau, lerValor, normalizarTelefone, prazoEm, resumoGrau, telefoneValido } from "../src/lib/formato";
 import { converterLegado, lerForma } from "../src/lib/legado";
+import { colunas, faixa, somar } from "../src/lib/periodo";
 import { linkWhatsApp, montarMensagem } from "../src/lib/whatsapp";
 
 test("valores e telefones brasileiros", () => {
@@ -47,4 +48,29 @@ test("importacao da pagina antiga", () => {
   assert.equal(s.ordens_servico[0].status, "montagem", "vale a etapa mais atrasada");
   assert.match(s.ordens_servico[0].observacoes, /Lente \(pronto\)/);
   assert.match(conv({ telefone: "98888-7777" }).ordens_servico[0].observacoes, /98888-7777/, "telefone sem DDD nao se perde");
+});
+
+test("caixa: dia, semana, mes e ano", () => {
+  const base = "2026-12-22"; // terca
+  assert.deepEqual(faixa("dia", -1, base), { de: "2026-12-21", ate: "2026-12-22", nome: "Ontem" });
+  assert.deepEqual(faixa("semana", 0, base), { de: "2026-12-21", ate: "2026-12-28", nome: "Esta semana" });
+  assert.deepEqual(faixa("semana", 0, "2026-12-27"), { de: "2026-12-21", ate: "2026-12-28", nome: "Esta semana" }); // domingo fecha a semana
+  assert.deepEqual(faixa("mes", 1, base), { de: "2027-01-01", ate: "2027-02-01", nome: "Janeiro 2027" });
+  assert.deepEqual(faixa("mes", -1, "2027-01-31"), { de: "2026-12-01", ate: "2027-01-01", nome: "Dezembro 2026" });
+  assert.deepEqual(faixa("ano", -1, base), { de: "2025-01-01", ate: "2026-01-01", nome: "2025" });
+});
+
+test("caixa: as barras somam o mesmo que o periodo", () => {
+  const base = "2026-12-22";
+  const pagos = [{ pago_em: "2026-12-01", valor: 0.1 }, { pago_em: "2026-12-21", valor: 0.2 }, { pago_em: "2026-12-31", valor: 50 }];
+  const mes = colunas("mes", 0, pagos, base);
+  assert.equal(mes.length, 31);
+  assert.equal(somar(mes), 50.3);
+  assert.equal(mes[20].valor, 0.2);
+  assert.equal(mes[20].n, -1);
+  assert.equal(colunas("mes", -10, [], base).length, 28);
+  const ano = colunas("ano", 0, pagos, base);
+  assert.deepEqual([ano.length, ano[11].valor, ano[11].n, ano[0].nome], [12, 50.3, 0, "Janeiro 2026"]);
+  assert.deepEqual(colunas("semana", 0, pagos, base).map((c) => c.valor), [0.2, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(colunas("dia", 0, pagos, base), []);
 });

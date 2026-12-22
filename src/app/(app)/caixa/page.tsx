@@ -1,50 +1,90 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Espera, useDados } from "@/components/ui";
+import { Espera, Seta, Valor, recado, useDados } from "@/components/ui";
 import { listarOrdens, pagamentosEntre } from "@/lib/dados";
-import { data, dataCurta, dinheiro, hoje } from "@/lib/formato";
+import { data, dataCurta, dinheiro } from "@/lib/formato";
+import { ANTERIOR, MODOS, colunas, faixa, somar, type Modo } from "@/lib/periodo";
 import { FORMA, type Forma } from "@/lib/tipos";
 
-const somarMes = (m: string, n: number) => { const [a, b] = m.split("-").map(Number); return new Date(Date.UTC(a, b - 1 + n, 1)).toISOString().slice(0, 7); };
-const nomeMes = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
+const FORMAS = Object.keys(FORMA) as Forma[];
+const PAGINA = 30;
 
 export default function Caixa() {
-  const [mes, setMes] = useState(hoje().slice(0, 7));
+  const [{ modo, n }, setPeriodo] = useState<{ modo: Modo; n: number }>({ modo: "dia", n: 0 });
+  const [todos, setTodos] = useState(false);
+  const chave = `${modo}:${n}`;
   const { dados, erro, recarregar } = useDados(async () => {
-    const [ordens, pagos] = await Promise.all([listarOrdens(), pagamentosEntre(`${mes}-01`, `${somarMes(mes, 1)}-01`)]);
-    return { mes, devem: ordens.filter((o) => o.saldo_restante > 0), pagos };
-  }, mes);
+    const atual = faixa(modo, n), antes = faixa(modo, n - 1);
+    const [ordens, pagos] = await Promise.all([listarOrdens(), pagamentosEntre(antes.de, atual.ate)]);
+    return {
+      chave, modo, n, atual, pagos: pagos.filter((p) => p.pago_em >= atual.de), anterior: somar(pagos.filter((p) => p.pago_em < atual.de)),
+      devem: ordens.filter((o) => o.saldo_restante > 0).sort((a, b) => b.saldo_restante - a.saldo_restante),
+    };
+  }, chave);
   if (!dados) return <Espera erro={erro} tentar={recarregar} />;
-  const { devem, pagos } = dados;
-  const total = pagos.reduce((s, p) => s + p.valor, 0), aReceber = devem.reduce((s, o) => s + o.saldo_restante, 0);
-  const formas = (Object.keys(FORMA) as Forma[]).map((f) => [f, pagos.filter((p) => p.forma_pagamento === f).reduce((s, p) => s + p.valor, 0)] as const).filter(([, v]) => v > 0);
+
+  const ir = (m: Modo, k: number) => { setTodos(false); setPeriodo({ modo: m, n: Math.min(0, k) }); };
+  const { pagos, devem, atual } = dados, carregando = dados.chave !== chave;
+  const total = somar(pagos), aReceber = devem.reduce((s, o) => s + o.saldo_restante, 0);
+  const formas = FORMAS.map((f) => [f, somar(pagos.filter((p) => p.forma_pagamento === f))] as const).filter(([f, v]) => v > 0 || f !== "outro");
+  const maiorForma = Math.max(1, ...formas.map(([, v]) => v));
+  const barras = colunas(dados.modo, dados.n, pagos), alto = Math.max(1, ...barras.map((b) => b.valor));
+  const visiveis = todos ? pagos : pagos.slice(0, PAGINA);
+
+  const copiar = async () => {
+    const texto = [`Fechamento do caixa: ${atual.nome}${dados.modo === "dia" ? ` (${data(atual.de)})` : ""}`, `Total: ${dinheiro(total)}`, ...formas.map(([f, v]) => `${FORMA[f]}: ${dinheiro(v)}`), `Recebimentos: ${pagos.length}`].join("\n");
+    try { await navigator.clipboard.writeText(texto); recado("Fechamento copiado"); } catch { recado("O navegador não deixou copiar."); }
+  };
   const csv = () => {
     // aspas e apostrofo evitam que a planilha leia texto como formula
     const cel = (v: string) => `"${(/^[=+\-@]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`;
     const linhas = [["Data", "OS", "Cliente", "Valor", "Forma", "Parcelas", "Anotação"], ...pagos.map((p) => [data(p.pago_em), String(p.ordens_servico.numero_os), p.clientes.nome, p.valor.toFixed(2).replace(".", ","), FORMA[p.forma_pagamento], String(p.parcelas ?? ""), p.detalhe ?? ""])];
     const url = URL.createObjectURL(new Blob(["\ufeff" + linhas.map((l) => l.map(cel).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
-    Object.assign(document.createElement("a"), { href: url, download: `recebimentos-${dados.mes}.csv` }).click();
+    Object.assign(document.createElement("a"), { href: url, download: `caixa-${dados.modo}-${atual.de}.csv` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   };
-  return <div className="mx-auto max-w-5xl">
-    <h1 className="mb-4">Caixa</h1>
-    {erro && <p className="mb-3 font-semibold text-alerta">{erro}</p>}
-    <div className="grid items-start gap-4 lg:grid-cols-2">
-      <section className={`folha ${dados.mes !== mes ? "opacity-50" : ""}`}>
-        <div className="flex items-center justify-between"><button className="elo" onClick={() => setMes(somarMes(mes, -1))}>Anterior</button><h2 className="first-letter:uppercase">{nomeMes(mes)}</h2>
-          <button className="elo" disabled={mes >= hoje().slice(0, 7)} onClick={() => setMes(somarMes(mes, 1))}>Próximo</button></div>
-        <p className="mt-3">Recebido</p><p className="font-bold text-[32px]">{dinheiro(total)}</p>
-        {formas.map(([f, v]) => <div key={f} className="mt-2"><div className="flex justify-between"><span>{FORMA[f]}</span><span className="tabular-nums">{dinheiro(v)}</span></div>
-          <div className="h-2 rounded-full bg-claro"><div className="h-full rounded-full bg-marca" style={{ width: `${(v / total) * 100}%` }} /></div></div>)}
-        {pagos.length > 0 && <div className="mt-4">{pagos.map((p) => <Link key={p.id} href={`/os/${p.os_id}`} className="flex justify-between gap-3 border-t border-linha py-2"><span>{dataCurta(p.pago_em)}, {p.clientes.nome}<span className="block text-tinta-2">OS {p.ordens_servico.numero_os}, {FORMA[p.forma_pagamento].toLowerCase()}</span></span><strong className="tabular-nums">{dinheiro(p.valor)}</strong></Link>)}</div>}
-        {pagos.length > 0 && <button className="botao mt-4" onClick={csv}>Baixar planilha (CSV)</button>}
-        {!pagos.length && <p className="mt-3 text-tinta-2">Nenhum pagamento com data neste mês.</p>}
-      </section>
-      <section className="folha"><h2>A receber</h2><p className="font-bold text-[32px]">{dinheiro(aReceber)}</p>
-        {devem.map((o) => <Link key={o.id} href={`/os/${o.id}`} className="flex justify-between gap-3 border-t border-linha py-2"><span>{o.cliente_nome}<span className="block text-tinta-2">OS {o.numero_os}{o.status === "entregue" && ", já entregue"}</span></span><strong className="tabular-nums">{dinheiro(o.saldo_restante)}</strong></Link>)}
-        {!devem.length && <p className="mt-2 text-tinta-2">Ninguém está devendo.</p>}
-      </section>
+
+  return <>
+    <header className="cabeca pb-5.5"><div className="mx-auto max-w-[640px]">
+      <h1 className="text-[34px]">Caixa</h1>
+      <div role="group" aria-label="Período" className="relative mt-4 mb-2.5 grid grid-cols-4 rounded-2xl bg-marca-2 p-1">
+        <i className="absolute inset-y-1 left-1 w-[calc(25%-2px)] rounded-xl bg-white transition-transform duration-300 ease-(--sai)" style={{ transform: `translateX(${MODOS.findIndex(([m]) => m === modo) * 100}%)` }} />
+        {MODOS.map(([m, r]) => <button key={m} aria-pressed={m === modo} onClick={() => ir(m, 0)} className={`relative min-h-11 font-semibold transition-colors ${m === modo ? "text-marca" : "text-[#cfeae1]"}`}>{r}</button>)}
+      </div>
+      <div className="-mx-2.5 grid grid-cols-[44px_1fr_44px] items-center text-center">
+        <button className="grid h-11 place-items-center" aria-label="Período anterior" onClick={() => ir(modo, n - 1)}><Seta className="size-6 -scale-x-100" /></button>
+        <h2 aria-live="polite" className="text-[19px] font-semibold tracking-normal">{faixa(modo, n).nome}</h2>
+        <button className="grid h-11 place-items-center disabled:opacity-30" aria-label="Próximo período" disabled={n >= 0} onClick={() => ir(modo, n + 1)}><Seta /></button>
+      </div>
+      <div className={`transition-opacity ${carregando ? "opacity-50" : ""}`}>
+        <Valor valor={total} className="mt-1.5 text-[clamp(40px,12vw,60px)] leading-none font-[750] tracking-[-.04em] tabular-nums" />
+        <p className="mt-2 text-[#d3ebe3]">{pagos.length} {pagos.length === 1 ? "recebimento" : "recebimentos"}. {ANTERIOR[dados.modo]}: {dinheiro(dados.anterior)}.</p>
+        {barras.length > 0 && <div key={dados.chave}>
+          <div className={`mt-5 flex h-30 ${dados.modo === "mes" ? "gap-0.5" : "gap-1.5"}`}>{barras.map((b, i) => <button key={b.n} disabled={b.n > 0} onClick={() => ir(b.modo, b.n)} aria-label={`${b.nome}: ${dinheiro(b.valor)}`}
+            className="flex flex-1 items-end border-b-2 border-[#3b8272] disabled:opacity-100"><i className="barra block w-full rounded-t bg-[#c9efe2]" style={{ height: `${(b.valor / alto) * 100}%`, animationDelay: `${(i * 200) / barras.length}ms` }} /></button>)}</div>
+          <div aria-hidden="true" className={`mt-1 flex text-[13px] text-[#d3ebe3] ${dados.modo === "mes" ? "gap-0.5" : "gap-1.5"}`}>{barras.map((b) => <span key={b.n} className="flex min-w-0 flex-1 justify-center whitespace-nowrap">{b.rotulo}</span>)}</div>
+        </div>}
+      </div>
+    </div></header>
+
+    <div className={`mx-auto max-w-[640px] px-1 transition-opacity ${carregando ? "opacity-50" : ""}`}>
+      {erro && <p className="mt-4 font-semibold text-alerta">{erro} Os valores podem estar desatualizados.</p>}
+      <h2 className="mt-6 mb-3">Como entrou</h2>
+      <div className="grid gap-2.5">{formas.map(([f, v]) => <div key={f} className="grid grid-cols-[78px_1fr_auto] items-center gap-2.5"><span>{FORMA[f]}</span>
+        <span>{v > 0 && <i key={dados.chave} className="faixa block h-3.5 rounded-full bg-marca" style={{ width: `${Math.max(2, (v / maiorForma) * 100)}%` }} />}</span><b className="tabular-nums">{dinheiro(v)}</b></div>)}</div>
+      <div className="mt-5 grid grid-cols-2 gap-2"><button className="botao px-2" onClick={() => void copiar()}>Copiar fechamento</button><button className="botao px-2" disabled={!pagos.length} onClick={csv}>Baixar planilha</button></div>
+
+      <h2 className="mt-8 mb-2">Recebimentos</h2>
+      {visiveis.map((p) => <Link key={p.id} href={`/os/${p.os_id}`} className="flex items-center justify-between gap-3.5 border-t border-linha py-3"><span className="min-w-0"><strong className="block truncate text-[18px]">{p.clientes.nome}</strong>
+        <span className="text-tinta-2">{dados.modo !== "dia" && `${dataCurta(p.pago_em)}, `}{FORMA[p.forma_pagamento]}{(p.parcelas ?? 0) > 1 && ` em ${p.parcelas}x`}, OS {p.ordens_servico.numero_os}</span></span><b className="shrink-0 tabular-nums">{dinheiro(p.valor)}</b></Link>)}
+      {!pagos.length && <p className="text-tinta-2">Nada entrou neste período.</p>}
+      {pagos.length > visiveis.length && <button className="botao mt-2 w-full" onClick={() => setTodos(true)}>Mostrar os {pagos.length}</button>}
+
+      <h2 className="mt-8 mb-2">Para receber: {dinheiro(aReceber)}</h2>
+      {devem.map((o) => <Link key={o.id} href={`/os/${o.id}`} className="flex items-center justify-between gap-3.5 border-t border-linha py-3"><span className="min-w-0"><strong className="block truncate text-[18px]">{o.cliente_nome}</strong>
+        <span className="text-tinta-2">OS {o.numero_os}{o.status === "entregue" && ", já entregue"}</span></span><b className="shrink-0 tabular-nums">{dinheiro(o.saldo_restante)}</b></Link>)}
+      {!devem.length && <p className="text-tinta-2">Ninguém está devendo.</p>}
     </div>
-  </div>;
+  </>;
 }

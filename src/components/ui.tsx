@@ -4,18 +4,44 @@ import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, typ
 import { dataCurta, dinheiro, hoje } from "@/lib/formato";
 import { ETAPA, FLUXO, type Ordem, type Status } from "@/lib/tipos";
 
-/* recado curto no rodape */
-let mostrar: (t: string) => void = () => {};
-export const recado = (t: string) => mostrar(t);
+/* recado curto no rodape, com desfazer quando a acao tem volta */
+type Recado = { texto: string; desfazer?: () => void };
+let mostrar: (r: Recado) => void = () => {};
+export const recado = (texto: string, desfazer?: () => void) => mostrar({ texto, desfazer });
 export const erroTexto = (e: unknown) => (e instanceof Error ? e.message : "Algo deu errado. Tente de novo.");
 export function Recados() {
-  const [t, setT] = useState("");
-  useEffect(() => { mostrar = setT; }, []);
-  useEffect(() => { if (t) { const x = setTimeout(() => setT(""), 5000); return () => clearTimeout(x); } }, [t]);
-  return <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4">
-    {t && <div className="rounded-full bg-tinta px-5 py-3 font-semibold text-white">{t}</div>}
+  const [r, setR] = useState<Recado | null>(null);
+  useEffect(() => { mostrar = setR; }, []);
+  useEffect(() => { if (r) { const x = setTimeout(() => setR(null), r.desfazer ? 7000 : 5000); return () => clearTimeout(x); } }, [r]);
+  return <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+88px)] z-50 flex justify-center px-4 lg:bottom-8 lg:pl-52">
+    {r && <div key={r.texto} className="entra pointer-events-auto flex min-h-13 items-center gap-1 rounded-2xl bg-tinta py-1 pr-2 pl-5 font-semibold text-white"><span className="pr-3">{r.texto}</span>
+      {r.desfazer && <button className="min-h-11 px-3 font-bold text-[#d9f26b]" onClick={() => { const volta = r.desfazer!; setR(null); volta(); }}>Desfazer</button>}</div>}
   </div>;
 }
+
+/** Menos movimento para quem pediu isso no aparelho. */
+export const semMovimento = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Valor que corre ate o novo total. */
+export function Valor({ valor, className }: { valor: number; className?: string }) {
+  const [visto, setVisto] = useState(valor);
+  const ultimo = useRef(valor);
+  useEffect(() => {
+    const de = ultimo.current, inicio = performance.now();
+    let quadro = 0;
+    const passo = (t: number) => {
+      const p = semMovimento() ? 1 : Math.min(1, (t - inicio) / 500);
+      const v = p < 1 ? Math.round(de + (valor - de) * (1 - (1 - p) ** 3)) : valor;
+      ultimo.current = v; setVisto(v);
+      if (p < 1) quadro = requestAnimationFrame(passo);
+    };
+    quadro = requestAnimationFrame(passo);
+    return () => cancelAnimationFrame(quadro);
+  }, [valor]);
+  return <p className={className}><span aria-hidden="true">{dinheiro(visto)}</span><span className="sr-only">{dinheiro(valor)}</span></p>;
+}
+
+export const Seta = ({ className = "size-6" }: { className?: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}><path d="M5 12h13M12.5 6l6 6-6 6" /></svg>;
 
 /** Carrega dados e recarrega quando a pessoa volta para o app. */
 export function useDados<T>(buscar: () => Promise<T>, chave: string) {
@@ -96,21 +122,37 @@ export function prazo(o: Ordem): string {
   return o.previsao_entrega === hoje() ? "Entrega hoje" : `Entrega ${dataCurta(o.previsao_entrega)}`;
 }
 
-export function CartaoOS({ o, semNome }: { o: Ordem; semNome?: boolean }) {
-  return <Link href={`/os/${o.id}`} className={`folha flex gap-3 p-4 ${o.status === "cancelada" ? "opacity-60" : ""}`}>
-    <Lente status={o.status} />
-    <div className="min-w-0 flex-1">
-      <div className="flex items-baseline justify-between gap-2">
-        <strong className="truncate text-[18px]">{semNome ? `OS ${o.numero_os}` : o.cliente_nome}</strong>
-        {!semNome && <span className="shrink-0 text-tinta-2 tabular-nums">{o.numero_os}</span>}
-      </div>
+/** Cartao da OS. Com "avancar", ganha a seta que passa para a proxima etapa. */
+export function CartaoOS({ o, semNome, avancar }: { o: Ordem; semNome?: boolean; avancar?: { nome: string; ocupado: boolean; fazer: () => void } }) {
+  return <article data-os={o.id} className={`folha flex overflow-hidden p-0 ${o.status === "cancelada" ? "opacity-60" : ""}`}>
+    <Link href={`/os/${o.id}`} className="min-w-0 flex-1 py-4 pr-3 pl-[17px]">
+      <span className="flex items-baseline justify-between gap-2">
+        <strong className="truncate text-[20px] leading-tight font-bold tracking-tight">{semNome ? `OS ${o.numero_os}` : o.cliente_nome}</strong>
+        {!semNome && <span className="shrink-0 text-[15px] text-tinta-2 tabular-nums">{o.numero_os}</span>}
+      </span>
       <span className="block truncate text-tinta-2">{o.resumo || "Nenhum serviço anotado"}</span>
-      <div className="mt-1 flex flex-wrap justify-between gap-x-3">
-        <span className={o.atrasada ? "font-semibold text-alerta" : ""}>{prazo(o)}</span>
-        {quitada(o) ? <span className="font-semibold text-marca">Pago</span>
-          : o.saldo_restante > 0 ? <strong>Falta {dinheiro(o.saldo_restante)}</strong>
-          : o.status !== "cancelada" && <span className="text-tinta-2">Sem valor</span>}
-      </div>
-    </div>
-  </Link>;
+      <span className="mt-2 flex flex-wrap gap-x-3.5 gap-y-0.5 text-[16px] font-semibold">
+        <span className={o.atrasada ? "text-alerta" : ""}>{prazo(o)}</span>
+        {quitada(o) ? <span className="text-marca">Pago</span> : o.saldo_restante > 0 ? <span>Falta {dinheiro(o.saldo_restante)}</span>
+          : o.status !== "cancelada" && <span className="font-normal text-tinta-2">Sem valor</span>}
+      </span>
+    </Link>
+    {avancar && <button className="grid w-15 shrink-0 place-items-center bg-claro text-marca active:brightness-95" disabled={avancar.ocupado} aria-label={`${avancar.nome}: ${o.cliente_nome}`} onClick={avancar.fazer}><Seta className="size-[26px]" /></button>}
+  </article>;
+}
+
+const ARO = "M-54-26Q-54-42-36-42L36-42Q55-42 55-24Q55 12 40 29Q28 43 2 43Q-32 43-45 24Q-54 8-54-26Z";
+const LADOS = [[92, 1], [228, -1]] as const;
+/** Oculos que se montam quando a tela abre. */
+export function Oculos({ className }: { className?: string }) {
+  const [pronto, setPronto] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setPronto(true), 150); return () => clearTimeout(t); }, []);
+  const aros = LADOS.map(([x, s]) => <g key={x} transform={`translate(${x} 66) scale(${s} 1)`}><path d={ARO} /></g>);
+  return <svg viewBox="0 0 320 172" aria-hidden="true" data-pronto={pronto} className={`oculos ${className ?? ""}`}>
+    <defs><linearGradient id="lente" x1="0" y1="0" x2=".7" y2="1"><stop stopColor="#bdf0dd" /><stop offset="1" stopColor="#4fb597" /></linearGradient><clipPath id="aro"><path d={ARO} /></clipPath></defs>
+    <g className="hastes" fill="none" stroke="#f4fbf8" strokeWidth="9" strokeLinecap="round"><path d="M35 40 8 26M285 40 312 26" /></g>
+    <g className="lentes">{LADOS.map(([x, s]) => <g key={x} transform={`translate(${x} 66) scale(${s} 1)`}><path d={ARO} fill="url(#lente)" /><g clipPath="url(#aro)"><path className="brilho" d="M-34 50 6-50H22L-18 50ZM-8 50 32-50H38L-2 50Z" fill="#fff" opacity=".55" /></g></g>)}</g>
+    <g fill="none" stroke="#f4fbf8" strokeWidth="3" strokeDasharray="3 8" strokeLinecap="round">{aros}</g>
+    <g className="cheio" fill="none" stroke="#f4fbf8" strokeWidth="10" strokeLinejoin="round">{aros}<path d="M147 50Q160 38 173 50" strokeLinecap="round" /></g>
+  </svg>;
 }
