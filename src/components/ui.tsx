@@ -115,14 +115,14 @@ export function prazo(o: Ordem): string {
 }
 
 /** Cartao da OS. Com "avancar", ganha a seta que passa para a proxima etapa. */
-export function CartaoOS({ o, semNome, avancar }: { o: Ordem; semNome?: boolean; avancar?: { nome: string; ocupado: boolean; fazer: () => void } }) {
+export function CartaoOS({ o, semNome, semTipo, avancar }: { o: Ordem; semNome?: boolean; semTipo?: boolean; avancar?: { nome: string; ocupado: boolean; fazer: () => void } }) {
   return <article data-os={o.id} className={`folha flex overflow-hidden p-0 ${o.status === "cancelada" ? "opacity-60" : ""}`}>
     <Link href={`/os/${o.id}`} className="min-w-0 flex-1 py-4 pr-3 pl-[17px]">
       <span className="flex items-baseline justify-between gap-2">
         <strong className="truncate text-[20px] leading-tight font-bold tracking-tight">{semNome ? `OS ${o.numero_os}` : o.cliente_nome}</strong>
         {!semNome && <span className="shrink-0 text-[15px] text-tinta-2 tabular-nums">{o.numero_os}</span>}
       </span>
-      <span className="block truncate text-tinta-2">{o.resumo || "Nenhum serviço anotado"}</span>
+      <span className="block truncate text-tinta-2">{o.tipo === "conserto" && !semTipo && <b className="text-tinta">Conserto: </b>}{o.resumo || "Nenhum serviço anotado"}</span>
       <span className="mt-2 flex flex-wrap gap-x-3.5 gap-y-0.5 text-[16px] font-semibold">
         <span className={o.atrasada ? "text-alerta" : ""}>{prazo(o)}</span>
         {quitada(o) ? <span className="text-marca">Pago</span> : o.saldo_restante > 0 ? <span>Falta {dinheiro(o.saldo_restante)}</span>

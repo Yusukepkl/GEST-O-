@@ -81,28 +81,68 @@ select pg_temp.erra($$insert into storage.objects (bucket_id, name) values ('ane
 select pg_temp.erra($$update equipe set ativo = true$$, 'permission denied', 'conta nao libera a si mesma');
 reset role;
 insert into app_private.donos values ('dona@teste');
-select pg_temp.erra($$insert into auth.users (email) values ('esperto@teste')$$, 'não está cadastrado', 'outro e-mail nao cria conta');
+select pg_temp.erra($$insert into auth.users (email) values ('esperto@teste')$$, 'convite não vale', 'outro e-mail nao cria conta');
 insert into auth.users (email) values ('Dona@teste');
 select pg_temp.ok((select papel = 'dono' and ativo from equipe where email = 'Dona@teste'), 'lugar de dono reservado por e-mail');
-select pg_temp.erra($$update auth.users set email = 'esperto@teste' where email = 'Dona@teste'$$, 'não está cadastrado', 'conta nao troca para outro e-mail');
+select pg_temp.erra($$update auth.users set email = 'esperto@teste' where email = 'Dona@teste'$$, 'não muda', 'conta nao troca para outro e-mail');
 
 -- ---------------------------------------------------------------- varias oticas
 select id as dona from auth.users where email = 'Dona@teste' \gset
 set role authenticated;
 set request.jwt.claim.sub = :'dona';
 select pg_temp.ok((meu_acesso() ->> 'admin')::boolean, 'dono do sistema reconhecido');
-insert into empresas (nome, responsavel, telefone, email) values ('Ótica Dois', 'Bia', '(21) 97777-6666', ' Bia@Dois ');
-insert into empresas (nome, email) values ('Ótica Três', 'caio@tres');
-select pg_temp.ok((select count(*) = 3 and count(*) filter (where tem_conta) = 1 from listar_empresas()), 'painel lista as oticas');
-select pg_temp.erra($$insert into empresas (nome, email) values ('Outra', 'bia@dois')$$, 'Já existe', 'e-mail de otica nao repete');
-select pg_temp.erra($$insert into empresas (nome, email) values ('Outra', 'dona@teste')$$, 'já tem conta', 'e-mail do dono do sistema nao vira otica');
-select pg_temp.erra($$insert into empresas (nome) values ('Sem e-mail')$$, 'empresas_tem_email', 'otica precisa de e-mail');
+insert into empresas (nome, responsavel, telefone) values ('Ótica Dois', 'Bia', '(21) 97777-6666');
+insert into empresas (nome) values ('Ótica Três');
+select id as e2 from empresas where nome = 'Ótica Dois' \gset
+select id as e3 from empresas where nome = 'Ótica Três' \gset
+select pg_temp.ok((select count(*) = 3 and count(*) filter (where tem_conta) = 1 and count(*) filter (where ativa) = 1 and count(convite_vence_em) = 0 from listar_empresas()), 'otica nova nasce sem acesso');
 select pg_temp.erra('update empresas set ativa = false where principal', 'própria', 'otica principal nao se suspende');
 select pg_temp.erra('delete from empresas', 'permission denied', 'otica nunca e apagada');
 select pg_temp.erra('update empresas set principal = true', 'permission denied', 'principal nao muda pela tela');
+select criar_convite(:'e2') as velho \gset
+select criar_convite(:'e2') as conv2 \gset
+select criar_convite(:'e3') as conv3 \gset
+select pg_temp.ok((select count(convite_vence_em) = 2 from listar_empresas()), 'painel mostra os convites abertos');
+select cancelar_convite(:'e3');
+select pg_temp.erra('select criar_convite(id) from empresas where principal', 'não precisa', 'otica principal nao recebe convite');
+select pg_temp.erra('select * from app_private.convites', 'permission denied', 'nem o dono le os convites');
 update plataforma set contato_nome = 'Suporte', contato_telefone = '21900000000';
 reset role;
-insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000b2', 'BIA@dois'), ('00000000-0000-0000-0000-0000000000c3', 'caio@tres');
+create function pg_temp.entrar(p_id text, p_email text, p_convite text) returns void language sql as
+$$ insert into auth.users (id, email, raw_user_meta_data) values (p_id::uuid, p_email, jsonb_build_object('convite', p_convite)) $$;
+select pg_temp.erra($$insert into auth.users (email) values ('bia@dois')$$, 'convite não vale', 'sem convite nao cria conta');
+select pg_temp.erra(format('select pg_temp.entrar(gen_random_uuid()::text, %L, %L)', 'bia@dois', :'velho'), 'convite não vale', 'convite novo cancela o antigo');
+select pg_temp.erra(format('select pg_temp.entrar(gen_random_uuid()::text, %L, %L)', 'caio@tres', :'conv3'), 'convite não vale', 'convite cancelado');
+select pg_temp.entrar('00000000-0000-0000-0000-0000000000b1', 'BIA@dois', :'conv2');
+select pg_temp.erra(format('select pg_temp.entrar(gen_random_uuid()::text, %L, %L)', 'outro@dois', :'conv2'), 'convite não vale', 'convite vale uma vez');
+select pg_temp.ok(not exists (select 1 from auth.users where raw_user_meta_data ? 'convite') and (select email = 'bia@dois' from empresas where id = :'e2'), 'o e-mail da pessoa vai para o cadastro');
+select pg_temp.erra($$update auth.users set email = 'dona@teste' where email = 'BIA@dois'$$, 'não muda', 'otica nao toma o e-mail do dono');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+select pg_temp.ok((select (a ->> 'aguardando')::boolean and not (a ->> 'empresa_ativa')::boolean from meu_acesso() a) and (select count(*) = 0 from configuracoes) and (select count(*) = 0 from clientes), 'com conta e sem autorizacao nao ve nada');
+select pg_temp.erra($$select abrir_os('{"nome_contato":"X","previsao_entrega":"2030-01-01","valor_total":1}')$$, 'suspenso', 'sem autorizacao nao cria OS');
+update empresas set ativa = true;
+select pg_temp.ok((select not ativa from empresas), 'otica nao se autoriza');
+select pg_temp.erra(format('select criar_convite(%L)', :'e3'), 'Só o dono', 'otica nao cria convite');
+select pg_temp.erra(format('select cancelar_convite(%L)', :'e3'), 'Só o dono', 'otica nao cancela convite');
+set request.jwt.claim.sub = :'dona';
+update empresas set ativa = true where id = :'e2';
+select pg_temp.ok((select ativa and suspensa_em is null from empresas where id = :'e2'), 'dono autoriza');
+-- esqueceu a senha: convite novo, login novo, mesma otica, nova autorizacao
+select criar_convite(:'e2') as conv2 \gset
+select criar_convite(:'e3') as conv3 \gset
+select pg_temp.ok((select not tem_conta and not ativa and suspensa_em is null from listar_empresas() where id = :'e2'), 'convite novo tira o login antigo so daquela otica');
+reset role;
+select pg_temp.ok(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-0000000000b1') and exists (select 1 from auth.users where id = :'dona'), 'so o login antigo sai');
+update app_private.convites set vence_em = now() - interval '1 minute' where empresa_id = :'e2';
+select pg_temp.erra(format('select pg_temp.entrar(gen_random_uuid()::text, %L, %L)', 'bia@dois', :'conv2'), 'convite não vale', 'convite vencido');
+update app_private.convites set vence_em = now() + interval '1 day';
+select pg_temp.erra(format('select pg_temp.entrar(gen_random_uuid()::text, %L, %L)', 'bia@dois', :'conv3'), 'Já existe', 'e-mail de uma otica nao entra em outra');
+select pg_temp.entrar('00000000-0000-0000-0000-0000000000b2', 'bia@dois', :'conv2');
+select pg_temp.entrar('00000000-0000-0000-0000-0000000000c3', 'caio@tres', :'conv3');
+set role authenticated;
+update empresas set ativa = true;
+reset role;
 insert into storage.objects (bucket_id, name) values ('anexos', 'os/' || :'os1' || '/a.jpg');
 
 set role authenticated;
@@ -144,7 +184,15 @@ set request.jwt.claim.sub = :'dona';
 select pg_temp.ok((select count(*) = 3 from ordens_servico) and not exists (select 1 from ordens_servico where id = :'osb') and not exists (select 1 from clientes where id = :'clib') and (select count(*) = 1 from storage.objects)
   and (select count(*) = 1 from configuracoes), 'dono do sistema nao ve os dados das outras oticas');
 select pg_temp.erra($$update empresas set email = 'novo@dois' where nome = 'Ótica Dois'$$, 'já criou a conta', 'e-mail de quem ja tem conta nao muda');
+reset role;
+insert into storage.objects (bucket_id, name) values ('anexos', 'os/' || :'osb' || '/b.jpg');
+insert into os_anexos (os_id, storage_path, empresa_id) values (:'osb', 'os/' || :'osb' || '/b.jpg', :'e2');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
+create temp table antes as select exportar_backup() - 'gerado_em' as j, (select count(*) from storage.objects) as fotos;
+set request.jwt.claim.sub = :'dona';
 update empresas set ativa = false where nome = 'Ótica Dois';
+select pg_temp.ok((select suspensa_em is not null and tem_conta and convite_vence_em is null from listar_empresas() where id = :'e2'), 'retirar o acesso mantem o login');
 
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
 select pg_temp.ok((select count(*) = 0 from ordens_servico) and (select count(*) = 0 from v_clientes) and (select count(*) = 0 from pagamentos) and (select count(*) = 0 from configuracoes) and (select count(*) = 0 from storage.objects), 'otica suspensa nao ve mais nada');
@@ -159,6 +207,7 @@ set request.jwt.claim.sub = :'dona';
 update empresas set ativa = true where nome = 'Ótica Dois';
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
 select pg_temp.ok((select count(*) = 1 from v_ordens where saldo_restante = 50), 'religada, tudo volta como estava');
+select pg_temp.ok((select j = exportar_backup() - 'gerado_em' and fotos = 2 and fotos = (select count(*) from storage.objects) from antes), 'religada com os mesmos clientes, OS, pagamentos e fotos');
 reset role;
 -- ---------------------------------------------------------------- cadastro completo e etapa por servico
 set role authenticated;
@@ -196,6 +245,37 @@ select importar_dados(j) from bk3;
 select pg_temp.ok((select endereco = 'Rua A, 1' and cidade = 'Nova' from v_clientes), 'endereco volta com o backup');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
 select pg_temp.erra(format('select mudar_etapa_servico(%L, %L)', :'i3', 'pronto'), 'não encontrado', 'nao mexe em servico de outra otica');
+reset role;
+-- ---------------------------------------------------------------- conserto
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c3';
+select abrir_os_unica('00000000-0000-0000-0000-00000000f101', '{"tipo":"conserto","nome_receita":"Rui Tavora","previsao_entrega":"2030-01-10","valor_total":40,"itens":[{"descricao":"Solda","valor":30},{"descricao":"Parafuso","valor":10}]}') as con \gset
+select abrir_os_unica('00000000-0000-0000-0000-00000000f102', '{"nome_receita":"Rui Tavora","previsao_entrega":"2030-01-10","valor_total":0,"itens":[{"descricao":"Multifocal"}]}') as gra \gset
+select pg_temp.ok((select tipo = 'conserto' from v_ordens where id = :'con') and (select tipo = 'grau' from v_ordens where id = :'gra'), 'OS sem tipo e de grau');
+select pg_temp.ok((select g.numero_os = c.numero_os + 1 from v_ordens c, v_ordens g where c.id = :'con' and g.id = :'gra'), 'conserto usa a mesma numeracao');
+select pg_temp.erra($$select abrir_os('{"tipo":"outro","nome_contato":"X","previsao_entrega":"2030-01-01","valor_total":1}')$$, 'tipo_check', 'tipo desconhecido');
+select pg_temp.erra(format('select mudar_etapa(%L, %L)', :'con', 'laboratorio'), 'só tem', 'conserto nao vai ao laboratorio');
+select pg_temp.erra(format('select mudar_etapa(%L, %L)', :'con', 'entregue'), 'uma etapa', 'conserto nao pula o pronto');
+select id as c1 from os_itens where os_id = :'con' and ordem = 0 \gset
+select pg_temp.erra(format('select mudar_etapa_servico(%L, %L)', :'c1', 'montagem'), 'só tem', 'servico de conserto nao vai a montagem');
+select pg_temp.ok(mudar_etapa_servico(:'c1', 'pronto') = 'aguardando', 'conserto espera o outro servico');
+select mudar_etapa(:'con', 'pronto');
+select mudar_etapa(:'con', 'entregue', 'pix');
+select pg_temp.ok((select status = 'entregue' and saldo_restante = 0 from v_ordens where id = :'con') and (select sum(valor) = 40 from pagamentos where os_id = :'con'), 'conserto entregue entra no caixa');
+select mudar_etapa(:'con', 'pronto');
+select mudar_etapa(:'con', 'aguardando');
+select pg_temp.erra(format('update ordens_servico set status = %L where id = %L', 'montagem', :'con'), 'tres_etapas', 'nem direto na tabela');
+select mudar_etapa(:'gra', 'laboratorio');
+select editar_os(:'gra', '{"tipo":"conserto","numero_os":900,"aberta_em":"2026-12-22","previsao_entrega":"2030-01-10","valor_total":0,"itens":[{"descricao":"Haste","etapa":"montagem"}]}');
+select pg_temp.ok((select tipo = 'conserto' and status = 'aguardando' from v_ordens where id = :'gra') and (select etapa is null from os_itens where os_id = :'gra'), 'OS que vira conserto volta para aguardando');
+select editar_os(:'gra', '{"numero_os":900,"aberta_em":"2026-12-22","previsao_entrega":"2030-01-10","valor_total":0,"itens":[]}');
+select pg_temp.ok((select tipo = 'conserto' from v_ordens where id = :'gra'), 'editar sem dizer o tipo nao muda o tipo');
+create temp table bk4 as select exportar_backup() as j;
+reset role;
+delete from app_private.operacoes; delete from os_eventos where os_id in (:'con', :'gra'); delete from ordens_servico where id in (:'con', :'gra');
+set role authenticated;
+select importar_dados(j) from bk4;
+select pg_temp.ok((select count(*) = 2 from v_ordens where tipo = 'conserto'), 'o tipo volta com o backup');
 reset role;
 -- toda tabela da API com RLS, e toda tabela de dados com a otica
 select pg_temp.ok(not exists (select 1 from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity), 'RLS ligado em todas as tabelas');

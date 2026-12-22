@@ -31,6 +31,8 @@ Toda OS segue obrigatoriamente este fluxo de status:
 4. `pronto` - Oculos finalizado e disponivel para retirada.
 5. `entregue` - Entregue ao cliente (registrar data/hora da entrega).
 
+**Conserto** (`ordens_servico.tipo = 'conserto'`) é uma OS separada das de grau, com a mesma numeração, e segue só três status: `aguardando`, `pronto` e `entregue`.
+
 ### Regras da OS
 
 - **Numeracao:** Sequencial automatica (ex.: OS 513), permitindo edicao manual controlada para compatibilidade com taloes/OS fisicas (TSO).

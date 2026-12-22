@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 import { CamposCadastro, cadastroVazio } from "@/components/cadastro";
 import { FormGrau, lerFormGrau, type GrauEscrito } from "@/components/grau";
 import { EditorItens, ServicosComuns, itemVazio, lerItens, somaItens } from "@/components/itens";
@@ -9,11 +9,14 @@ import { Campo, Texto, recado, useAcao } from "@/components/ui";
 import { abrirOS, anexar, buscarCliente, proximoNumero } from "@/lib/dados";
 import { reduzirFoto } from "@/lib/foto";
 import { dataCurta, digitos, escreverValor, hoje, lerValor, prazoEm, resumoGrau, telefone, telefoneValido } from "@/lib/formato";
-import type { Cliente, Forma } from "@/lib/tipos";
+import type { Cliente, Forma, TipoOS } from "@/lib/tipos";
 
-const PRAZOS = [3, 7, 10, 15];
+const PRAZOS: Record<TipoOS, number[]> = { grau: [3, 7, 10, 15], conserto: [0, 1, 3, 7] };
+const TIPOS: [TipoOS, string][] = [["grau", "Óculos de grau"], ["conserto", "Conserto"]];
 
-export default function NovaOS() {
+export default function NovaOS({ searchParams }: { searchParams: Promise<{ tipo?: string }> }) {
+  const [tipo, setTipo] = useState<TipoOS>(use(searchParams).tipo === "conserto" ? "conserto" : "grau");
+  const conserto = tipo === "conserto";
   const rota = useRouter();
   const { ocupado, fazer } = useAcao();
   const [numero, setNumero] = useState("");
@@ -58,27 +61,33 @@ export default function NovaOS() {
     const s = lerValor(sinal) ?? 0;
     if (s > valor) throw new Error("O sinal não pode ser maior que o valor total.");
     // em quem ja e cliente, so um nome vindo com receita pode virar o nome principal
-    const oficial = !usar || comGrau;
+    const oficial = !usar || (comGrau && !conserto);
     const id = await abrirOS(chave, {
+      tipo,
       // sem troca manual, quem numera e o banco: duas pessoas abrindo OS juntas nao colidem
       numero_os: mudaNumero && numero ? numero : null, cliente_id: usar?.id ?? null, criar_novo: outro,
       telefone: tel, nome_contato: oficial ? "" : nome, nome_receita: oficial ? nome : "", cadastro, previsao_entrega: previsao,
-      valor_total: valor, observacoes: obs, itens: lerItens(itens), receita: comGrau ? lerFormGrau(rx) : null, sinal: s ? { valor: s, forma } : null,
+      valor_total: valor, observacoes: obs, itens: lerItens(itens), receita: comGrau && !conserto ? lerFormGrau(rx) : null, sinal: s ? { valor: s, forma } : null,
     });
     let aviso = "OS aberta.";
     if (foto) await reduzirFoto(foto.arquivo).then((b) => anexar(id, b, "pedido")).catch(() => { aviso = "OS aberta, mas a foto não subiu. Anexe de novo por aqui."; });
-    recado(aviso);
+    recado(conserto ? aviso.replace("OS aberta", "Conserto aberto") : aviso);
     rota.replace(`/os/${id}`);
   });
 
   return <form className="mx-auto grid max-w-2xl gap-3" onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
-    <div className="flex items-center justify-between"><h1>Nova OS {!mudaNumero && numero}</h1><button type="button" className="elo" onClick={() => rota.back()}>Cancelar</button></div>
+    <div className="flex items-center justify-between"><h1>{conserto ? "Conserto" : "Nova OS"} {!mudaNumero && numero}</h1><button type="button" className="elo" onClick={() => rota.back()}>Cancelar</button></div>
     {mudaNumero ? <div className="folha"><Campo rotulo="Número da OS"><Texto inputMode="numeric" pattern="[0-9]*" valor={numero} mudar={setNumero} /></Campo></div>
       : <button type="button" className="elo -mt-3 justify-self-start" onClick={() => setMudaNumero(true)}>Usar outro número</button>}
 
+    <div role="group" aria-label="Tipo da OS" className="relative grid grid-cols-2 rounded-2xl bg-claro p-1">
+      <i className={`absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-xl bg-marca transition-transform duration-300 ease-(--sai) ${conserto ? "translate-x-full" : ""}`} />
+      {TIPOS.map(([t, r]) => <button key={t} type="button" aria-pressed={tipo === t} onClick={() => setTipo(t)} className={`relative min-h-11 font-semibold transition-colors ${tipo === t ? "text-white" : "text-marca"}`}>{r}</button>)}
+    </div>
+
     <section className="folha grid gap-4">
       <Campo rotulo="WhatsApp do cliente"><Texto type="tel" autoComplete="off" valor={tel} mudar={setTel} placeholder="21 98888-7777" /></Campo>
-      <Campo rotulo="Nome do cliente" dica="Se tiver receita, use o nome que está nela."><Texto autoComplete="off" valor={nome} mudar={setNome} /></Campo>
+      <Campo rotulo="Nome do cliente" dica={conserto ? undefined : "Se tiver receita, use o nome que está nela."}><Texto autoComplete="off" valor={nome} mudar={setNome} /></Campo>
       {achado && <div className="rounded-xl bg-claro p-3" aria-live="polite">
         <span className="block">Já é cliente: <strong>{achado.nome}</strong></span>
         <span className="block text-tinta-2">{[telefone(achado.telefone), `${achado.qtd_os} OS`, resumoGrau(achado.ultimo_grau)].filter(Boolean).join(", ")}</span>
@@ -86,9 +95,9 @@ export default function NovaOS() {
       </div>}
     </section>
 
-    <section className="folha grid gap-4"><h2>Serviço</h2>
-      <ServicosComuns itens={itens} mudar={setItens} />
-      <EditorItens itens={itens} mudar={setItens} />
+    <section className="folha grid gap-4"><h2>{conserto ? "O que consertar" : "Serviço"}</h2>
+      <ServicosComuns tipo={tipo} itens={itens} mudar={setItens} />
+      <EditorItens itens={itens} mudar={setItens} exemplo={conserto ? "Ex.: solda da haste" : undefined} />
       <div className="grid grid-cols-2 gap-3">
         <Campo rotulo="Total (R$)"><Texto inputMode="decimal" valor={valorTotal} mudar={setTotal} placeholder="0,00" /></Campo>
         <Campo rotulo="Sinal (R$)"><Texto inputMode="decimal" valor={sinal} mudar={setSinal} placeholder="0,00" /></Campo>
@@ -97,25 +106,25 @@ export default function NovaOS() {
     </section>
 
     <section className="folha grid gap-3"><h2>Entrega</h2>
-      <div className="grid grid-cols-4 gap-2">{PRAZOS.map((d) => {
+      <div className="grid grid-cols-4 gap-2">{PRAZOS[tipo].map((d) => {
         const dia = prazoEm(d);
-        return <button key={d} type="button" aria-pressed={previsao === dia} className={`botao flex-col gap-0 rounded-xl px-1 py-2 leading-tight ${previsao === dia ? "botao-forte" : ""}`} onClick={() => setPrevisao(dia)}>{d} dias<small className="font-normal">{dataCurta(dia)}</small></button>;
+        return <button key={d} type="button" aria-pressed={previsao === dia} className={`botao flex-col gap-0 rounded-xl px-1 py-2 leading-tight ${previsao === dia ? "botao-forte" : ""}`} onClick={() => setPrevisao(dia)}>{d === 0 ? "Hoje" : d === 1 ? "1 dia" : `${d} dias`}<small className="font-normal">{dataCurta(dia)}</small></button>;
       })}</div>
       <Campo rotulo="Ou outra data"><Texto type="date" valor={previsao} mudar={setPrevisao} min={hoje()} /></Campo>
     </section>
 
-    {comGrau && <section className="folha grid gap-4"><h2>Grau da receita</h2>
+    {comGrau && !conserto && <section className="folha grid gap-4"><h2>Grau da receita</h2>
       <FormGrau f={rx} mudar={setRx} /></section>}
     {comObs && <section className="folha"><Campo rotulo="Observações da OS"><textarea className="entrada" value={obs} onChange={(e) => setObs(e.target.value)} /></Campo></section>}
     {cadastro && <section className="folha grid gap-4"><h2>Cadastro completo</h2><CamposCadastro c={cadastro} mudar={setCadastro} /></section>}
     {foto && <section className="folha flex items-center gap-4"><img src={foto.url} alt="Foto escolhida" className="size-24 shrink-0 rounded-xl object-cover" />
-      <div><h2>Foto do pedido</h2><button type="button" className="elo text-alerta" onClick={() => setFoto(null)}>Tirar foto da OS</button></div></section>}
+      <div><h2>{conserto ? "Foto da peça" : "Foto do pedido"}</h2><button type="button" className="elo text-alerta" onClick={() => setFoto(null)}>Tirar foto da OS</button></div></section>}
     <div className="flex flex-wrap gap-2">
-      <label className="botao">{foto ? "Trocar a foto" : "Foto do pedido"}<input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) setFoto({ arquivo: f, url: URL.createObjectURL(f) }); e.target.value = ""; }} /></label>
-      {!comGrau && <button type="button" className="botao" onClick={() => setComGrau(true)}>Grau da receita</button>}
+      <label className="botao">{foto ? "Trocar a foto" : conserto ? "Foto da peça" : "Foto do pedido"}<input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) setFoto({ arquivo: f, url: URL.createObjectURL(f) }); e.target.value = ""; }} /></label>
+      {!comGrau && !conserto && <button type="button" className="botao" onClick={() => setComGrau(true)}>Grau da receita</button>}
       {!comObs && <button type="button" className="botao" onClick={() => setComObs(true)}>Observação</button>}
       {!cadastro && <button type="button" className="botao" onClick={() => setCadastro(cadastroVazio(achado && !outro ? achado : null))}>Cadastro completo</button>}
     </div>
-    <button className="botao botao-forte mt-2 min-h-14 text-[19px]" disabled={ocupado}>{ocupado ? "Abrindo OS" : "Abrir OS"}</button>
+    <button className="botao botao-forte mt-2 min-h-14 text-[19px]" disabled={ocupado}>{ocupado ? "Abrindo" : conserto ? "Abrir conserto" : "Abrir OS"}</button>
   </form>;
 }

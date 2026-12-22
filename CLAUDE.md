@@ -10,6 +10,8 @@ Leia `.claude/skills/otica-regras-negocio/SKILL.md` antes de mexer em tabelas, t
 - Funções internas ficam no esquema `app_private`. Tabela nova precisa de RLS e de `grant`.
 - Várias óticas no mesmo banco: toda tabela de dados tem `empresa_id`, com RLS por `app_private.minha_empresa()` e chave estrangeira composta `(id, empresa_id)`. Tabela nova segue o mesmo e ganha teste em `supabase/tests/regras.sql`.
 - As telas leem `v_ordens` e `v_clientes`; mudança de etapa é só por `mudar_etapa` (a OS) ou `mudar_etapa_servico` (um serviço; a OS acompanha o mais atrasado). `os_itens.etapa` só vale quando está adiante da OS.
+- Conta de ótica só nasce com convite (`criar_convite`, código de uso único conferido no gatilho de `auth.users`) e só entra depois de autorizada (`empresas.ativa`; sem `suspensa_em`, está esperando). O código vai depois do `#` no link e o banco guarda só o sha256.
+- `ordens_servico.tipo` separa `grau` de `conserto`. Conserto só tem `aguardando`, `pronto` e `entregue` (o banco recusa as outras); nas telas, a sequência vem de `fluxoDe(tipo)`. OS com lente e conserto juntos é de grau.
 - Atualização ao vivo: `useDados(buscar, chave, true)` busca de novo quando `ordens_servico` ou `pagamentos` mudam (`aoMudar`, um canal só). Outra tabela só entra com migração na publicação `supabase_realtime`.
 - `src/lib/legado.ts` converte o backup da página antiga. Os ids são fixos: não mude `idFixo`.
 - Regra da loja: OS entregue conta como paga. A entrega oferece receber o saldo; liberar com saldo é a exceção.
