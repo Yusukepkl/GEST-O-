@@ -30,7 +30,16 @@ export interface Cliente {
   observacoes: string | null;
   qtd_os: number; total_gasto: number; saldo_aberto: number; ultima_os: string | null; ultimo_grau: Grau | null;
 }
-export interface Perfil { user_id: string; nome: string; email: string; papel: "dono" | "atendente"; ativo: boolean }
+export interface Perfil { user_id: string; nome: string; email: string; papel: "dono" | "atendente"; ativo: boolean; empresa_id: string }
+/** Quem entrou, de qual otica e em que situacao. */
+export interface Acesso extends Perfil {
+  admin: boolean; empresa_nome: string; empresa_ativa: boolean; whatsapp_liberado: boolean; contato_nome: string; contato_telefone: string | null;
+}
+export interface Empresa {
+  id: string; nome: string; responsavel: string; telefone: string | null; email: string | null;
+  ativa: boolean; suspensa_em: string | null; principal: boolean; created_at: string; tem_conta: boolean;
+}
+export interface Contato { contato_nome: string; contato_telefone: string | null }
 export interface Config {
   nome_loja: string; msg_confirmacao: string; msg_pronto: string; msg_cobranca: string; whatsapp_automatico: boolean;
 }
