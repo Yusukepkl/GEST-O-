@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lerGrau, lerValor, normalizarTelefone, prazoEm, resumoGrau, telefoneValido } from "../src/lib/formato";
 import { converterLegado, lerForma } from "../src/lib/legado";
-import { colunas, faixa, somar } from "../src/lib/periodo";
+import { mensagemMensalidade, prazoMensalidade, resumoMensalidades, situacaoMensalidade } from "../src/lib/mensalidade";
+import { colunas, diasParado, faixa, fechar, somar } from "../src/lib/periodo";
 import { linkWhatsApp, montarMensagem } from "../src/lib/whatsapp";
 
 test("valores e telefones brasileiros", () => {
@@ -80,4 +81,45 @@ test("caixa: as barras somam o mesmo que o periodo", () => {
   assert.deepEqual([ano.length, ano[11].valor, ano[11].n, ano[0].nome], [12, 50.3, 0, "Janeiro 2026"]);
   assert.deepEqual(colunas("semana", 0, pagos, base).map((c) => c.valor), [0.2, 0, 0, 0, 0, 0, 0]);
   assert.deepEqual(colunas("dia", 0, pagos, base), []);
+});
+
+test("caixa: fechamento junta credito e debito em cartao", () => {
+  const p = (forma_pagamento: string, valor: number) => ({ forma_pagamento, valor }) as never;
+  assert.deepEqual(fechar([p("pix", 0.1), p("pix", 0.2), p("credito", 100), p("debito", 50.5), p("dinheiro", 20), p("outro", 5)]),
+    { pix: 0.3, cartao: 150.5, credito: 100, debito: 50.5, dinheiro: 20, outro: 5, total: 175.8 });
+  assert.equal(fechar([]).total, 0);
+});
+
+test("conserto parado: so depois de 3 dias em Aguardando", () => {
+  const o = (x: object) => ({ tipo: "conserto", status: "aguardando", aberta_em: "2026-12-18", ...x }) as never;
+  const base = "2026-12-22";
+  assert.equal(diasParado(o({}), base), 4);
+  assert.equal(diasParado(o({ aberta_em: "2026-12-19" }), base), 0, "no terceiro dia ainda nao avisa");
+  assert.equal(diasParado(o({ status: "pronto" }), base), 0);
+  assert.equal(diasParado(o({ tipo: "grau" }), base), 0);
+});
+
+const mens = (x: object) => ({ empresa_id: "a", valor: 100, dia: 10, competencia: "2026-12-01", vence_em: "2026-12-10", vencidas: 0, abertas_no_mes: 1, suspensa: false, pagas: [], ...x });
+test("mensalidades: atrasada, perto de vencer e em dia", () => {
+  const atrasada = mens({ vencidas: 1 });
+  assert.equal(situacaoMensalidade(atrasada, "2026-12-22"), "atrasada");
+  assert.equal(prazoMensalidade(atrasada, "2026-12-22"), "Venceu em 10/12, há 12 dias");
+  assert.equal(prazoMensalidade(mens({ vencidas: 2, competencia: "2026-11-01", vence_em: "2026-11-10", abertas_no_mes: 2 }), "2026-12-22"), "2 meses atrasados, desde 10/11");
+  assert.equal(situacaoMensalidade(mens({}), "2026-12-10"), "vence");
+  assert.equal(prazoMensalidade(mens({}), "2026-12-10"), "Vence hoje");
+  assert.equal(prazoMensalidade(mens({}), "2026-12-09"), "Vence amanhã");
+  assert.equal(situacaoMensalidade(mens({}), "2026-12-05"), "vence");
+  assert.equal(situacaoMensalidade(mens({}), "2026-12-04"), "em-dia");
+  assert.equal(situacaoMensalidade(mens({ valor: null, vence_em: null }), "2026-12-04"), "sem");
+  assert.equal(situacaoMensalidade(undefined, "2026-12-04"), "sem");
+});
+test("mensalidades: somas do mes e mensagem de cobranca", () => {
+  const pago = { id: "p", competencia: "2026-12-01", valor: 80, forma: "pix" as const, pago_em: "2026-12-03" };
+  const r = resumoMensalidades([mens({ vencidas: 1 }), mens({ vence_em: "2026-12-28" }), mens({ competencia: "2027-01-01", vence_em: "2027-01-10", abertas_no_mes: 0, pagas: [pago, { ...pago, pago_em: "2026-11-03" }] })], "2026-12-22");
+  assert.deepEqual(r, { recebido: 80, atrasado: 100, aVencer: 100 });
+  const otica = { nome: "Ótica Dois", responsavel: "Bia" };
+  assert.match(mensagemMensalidade(otica, mens({ vencidas: 1 }), "2026-12-22"), /^Olá, Bia! A mensalidade de dezembro da Ótica Dois, de R\$\s100,00, venceu em 10\/12\./);
+  assert.match(mensagemMensalidade(otica, mens({ vence_em: "2026-12-25" }), "2026-12-22"), /vence em 25\/12\./);
+  assert.match(mensagemMensalidade(otica, mens({ vencidas: 2, vence_em: "2026-11-10" }), "2026-12-22"), /2 mensalidades .* R\$\s200,00/);
+  assert.match(mensagemMensalidade(otica, mens({ vencidas: 1, suspensa: true }), "2026-12-22"), /para eu liberar o acesso/);
 });

@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { JanelaEntregar } from "@/components/receber";
-import { CartaoOS, Espera, erroTexto, recado, semMovimento, useDados } from "@/components/ui";
+import { CartaoOS, Espera, Seta, erroTexto, recado, semMovimento, useDados } from "@/components/ui";
 import { JanelaZap } from "@/components/zap";
 import { listarOrdens, mudarStatus } from "@/lib/dados";
 import { digitos, dinheiro, normalizar } from "@/lib/formato";
+import { DIAS_CONSERTO, diasParado } from "@/lib/periodo";
 import { ETAPA, fluxoDe, type Forma, type Ordem, type Status, type TipoOS } from "@/lib/tipos";
 
 const COLUNAS: Record<TipoOS, Status[]> = { grau: ["aguardando", "laboratorio", "montagem", "pronto"], conserto: ["aguardando", "pronto", "entregue"] };
@@ -14,14 +15,14 @@ const ENTREGUES = 30; // as mais recentes; o resto fica em Todas as OS
 const PASSO: Partial<Record<Status, string>> = { laboratorio: "Mandar ao laboratório", montagem: "Passar para montagem", pronto: "Marcar como pronto", entregue: "Entregar ao cliente" };
 const SAI = "cubic-bezier(.23,1,.32,1)";
 
-/** Mais urgente primeiro: previsao mais proxima, depois sem previsao, depois numero. */
+/** Mais urgente primeiro: conserto parado, previsao mais proxima, depois sem previsao, depois numero. */
 const porUrgencia = (a: Ordem, b: Ordem) =>
-  (a.previsao_entrega ?? "9999").localeCompare(b.previsao_entrega ?? "9999") || a.numero_os - b.numero_os;
+  diasParado(b) - diasParado(a) || (a.previsao_entrega ?? "9999").localeCompare(b.previsao_entrega ?? "9999") || a.numero_os - b.numero_os;
 
 const porEntrega = (a: Ordem, b: Ordem) => (b.entregue_em ?? "").localeCompare(a.entregue_em ?? "") || b.numero_os - a.numero_os;
 
 /** Colunas por etapa: a Oficina mostra as OS de grau, Consertos mostra os consertos. */
-export function Bancada({ tipo }: { tipo: TipoOS }) {
+export function Bancada({ tipo, aviso }: { tipo: TipoOS; aviso?: ReactNode }) {
   const conserto = tipo === "conserto", colunas = COLUNAS[tipo], fluxo = fluxoDe(tipo);
   const { dados: todas, erro, recarregar } = useDados(listarOrdens, "ordens", true);
   const [aba, setAba] = useState(0);
@@ -86,6 +87,8 @@ export function Bancada({ tipo }: { tipo: TipoOS }) {
   const irPara = (i: number) => trilho.current?.scrollTo({ left: i * trilho.current.clientWidth, behavior: semMovimento() ? "auto" : "smooth" });
 
   const atrasadas = dados.filter((o) => o.atrasada).length, aReceber = dados.reduce((s, o) => s + o.saldo_restante, 0);
+  const parados = todas.filter((o) => diasParado(o) > 0).length;
+  const avisoParados = `${parados} ${parados === 1 ? "conserto" : "consertos"} em Aguardando há mais de ${DIAS_CONSERTO} dias`;
   const q = normalizar(busca), qd = digitos(busca);
   const achadas = q ? todas.filter((o) => String(o.numero_os).includes(q) || normalizar(`${o.cliente_nome} ${o.nome_na_os ?? ""}`).includes(q)
     || (qd.length >= 4 && (o.telefone ?? "").includes(qd))) : [];
@@ -105,7 +108,11 @@ export function Bancada({ tipo }: { tipo: TipoOS }) {
         <span ref={guia} className={`absolute bottom-0 left-0 h-[5px] ${conserto ? "w-1/3" : "w-1/4"} px-[3.5%]`}><i className="block h-full rounded-t-[5px] bg-fundo" /></span>
       </div>}
     </header>
+    {aviso}
     {erro && <p className="mt-3 font-semibold text-alerta">{erro} A lista pode estar desatualizada.</p>}
+
+    {!q && parados > 0 && (conserto ? <p className="mt-4 rounded-2xl bg-[#fbe3ec] px-4 py-3 font-semibold text-alerta">{avisoParados}.</p>
+      : <Link href="/consertos" className="mt-4 flex min-h-13 items-center justify-between gap-3 rounded-2xl bg-[#fbe3ec] px-4 py-2 font-semibold text-alerta">{avisoParados}<Seta className="size-5 shrink-0" /></Link>)}
 
     {q ? <section aria-live="polite" className="pt-4"><p className="mb-3">{achadas.length === 1 ? "1 OS encontrada" : `${achadas.length} OS encontradas`}</p>
       <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">{achadas.map((o) => <CartaoOS key={o.id} o={o} />)}</div></section>

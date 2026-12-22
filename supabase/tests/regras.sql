@@ -277,6 +277,55 @@ set role authenticated;
 select importar_dados(j) from bk4;
 select pg_temp.ok((select count(*) = 2 from v_ordens where tipo = 'conserto'), 'o tipo volta com o backup');
 reset role;
+-- ---------------------------------------------------------------- mensalidades das oticas
+select app_private.dia_da_loja(now()) as hj, date_trunc('month', app_private.dia_da_loja(now())::timestamp)::date as mes \gset
+select pg_temp.ok(app_private.vencimento('2027-02-01', 31) = '2027-02-28' and app_private.vencimento('2028-02-01', 30) = '2028-02-29' and app_private.vencimento('2027-01-01', 31) = '2027-01-31', 'dia 31 vira o ultimo dia do mes curto');
+set role authenticated;
+set request.jwt.claim.sub = :'dona';
+select pg_temp.erra('select definir_mensalidade(id, 99, 10) from empresas where principal', 'própria', 'otica principal nao paga');
+select pg_temp.erra(format('select definir_mensalidade(%L, 99, 32)', :'e2'), '1 a 31', 'dia invalido');
+select pg_temp.erra(format('select definir_mensalidade(%L, 0, 10)', :'e2'), 'valor', 'valor invalido');
+select definir_mensalidade(:'e2', 99.90, 1, (:'mes'::date - interval '2 months')::date);
+select definir_mensalidade(:'e3', 150, 31, (:'mes'::date + interval '1 month')::date);
+select pg_temp.ok((select vence_em = (:'mes'::date - interval '2 months')::date and vencidas between 2 and 3 and abertas_no_mes = 3 and pagas = '[]' from listar_mensalidades() where empresa_id = :'e2'), 'conta os meses vencidos');
+select pg_temp.ok((select vencidas = 0 and abertas_no_mes = 0 and vence_em > :'hj'::date from listar_mensalidades() where empresa_id = :'e3'), 'primeira cobranca no mes que vem');
+select pg_temp.ok((select count(*) = 2 from listar_mensalidades()) and (select ativa from empresas where id = :'e2'), 'atraso nao suspende sozinho');
+select pagar_mensalidade(:'e2', (:'mes'::date - interval '2 months')::date, 99.90, 'pix', :'hj');
+select pg_temp.erra(format('select pagar_mensalidade(%L, %L, 99.90, %L, %L)', :'e2', (:'mes'::date - interval '2 months')::date, 'pix', :'hj'), 'já está marcado', 'tocar duas vezes nao paga em dobro');
+select pg_temp.erra(format('select pagar_mensalidade(%L, %L, 99.90, %L, %L)', :'e2', :'mes', 'pix', :'hj'), 'mudaram', 'nao pula o mes mais antigo');
+select pg_temp.erra(format('select pagar_mensalidade(%L, %L, 99.90, %L, %L)', :'e2', (:'mes'::date - interval '1 month')::date, 'pix', :'hj'::date + 1), 'futuro', 'nao recebe com data futura');
+select pg_temp.ok((select vence_em = (:'mes'::date - interval '1 month')::date and jsonb_array_length(pagas) = 1 and pagas -> 0 ->> 'forma' = 'pix' from listar_mensalidades() where empresa_id = :'e2'), 'pago anda para o mes seguinte');
+select pagas -> 0 ->> 'id' as pg1 from listar_mensalidades() where empresa_id = :'e2' \gset
+select desfazer_mensalidade(:'pg1');
+select pg_temp.erra(format('select desfazer_mensalidade(%L)', :'pg1'), 'já foi', 'desfazer uma vez so');
+select pg_temp.ok((select vence_em = (:'mes'::date - interval '2 months')::date and pagas = '[]' from listar_mensalidades() where empresa_id = :'e2'), 'desfazer devolve o mes em aberto');
+select definir_mensalidade(:'e2', 120, 1, '2020-01-01');
+select pg_temp.ok((select valor = 120 and abertas_no_mes = 3 from listar_mensalidades() where empresa_id = :'e2'), 'mudar o valor nao muda o inicio');
+select pagar_mensalidade(:'e3', (:'mes'::date + interval '1 month')::date, 150, 'dinheiro', :'hj');
+select pg_temp.ok((select competencia = (:'mes'::date + interval '2 months')::date from listar_mensalidades() where empresa_id = :'e3'), 'aceita pagamento adiantado');
+-- sem acesso, a conta para; ao voltar, os meses de fora nao viram divida
+update empresas set ativa = false where id = :'e2';
+reset role;
+alter table empresas disable trigger user;
+update empresas set suspensa_em = :'mes'::date - interval '40 days' where id = :'e2';
+alter table empresas enable trigger user;
+set role authenticated;
+select pg_temp.ok((select suspensa and vencidas = 1 and abertas_no_mes = 1 from listar_mensalidades() where empresa_id = :'e2'), 'sem acesso a divida nao cresce');
+select definir_mensalidade(:'e2', 120, 1);
+update empresas set ativa = true where id = :'e2';
+select pg_temp.ok((select vencidas = 1 and vence_em = (:'mes'::date - interval '2 months')::date and pagas = '[]' from listar_mensalidades() where empresa_id = :'e2'), 'voltou devendo so o que ja devia');
+select definir_mensalidade(:'e3', null, null);
+select pg_temp.ok((select valor is null and vence_em is null and jsonb_array_length(pagas) = 1 from listar_mensalidades() where empresa_id = :'e3'), 'parar de cobrar guarda o que foi pago');
+select pg_temp.erra('select * from app_private.mensalidades', 'permission denied', 'ninguem le os pagamentos direto');
+select pg_temp.erra('select * from app_private.assinaturas', 'permission denied', 'ninguem le as assinaturas direto');
+-- nenhuma otica ve ou mexe, nem na propria situacao
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
+select pg_temp.erra('select * from listar_mensalidades()', 'Só o dono', 'otica nao ve mensalidades');
+select pg_temp.erra(format('select definir_mensalidade(%L, null, null)', :'e2'), 'Só o dono', 'otica nao tira a cobranca');
+select pg_temp.erra(format('select pagar_mensalidade(%L, %L, 1, %L, %L)', :'e2', :'mes', 'pix', :'hj'), 'Só o dono', 'otica nao se marca como paga');
+select pg_temp.erra(format('select desfazer_mensalidade(%L)', :'pg1'), 'Só o dono', 'otica nao desfaz pagamento');
+select pg_temp.erra(format('select * from app_private.meses_em_aberto(%L)', :'e3'), 'permission denied', 'otica nao consulta os meses de outra');
+reset role;
 -- toda tabela da API com RLS, e toda tabela de dados com a otica
 select pg_temp.ok(not exists (select 1 from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity), 'RLS ligado em todas as tabelas');
 set role anon;
@@ -285,6 +334,7 @@ select pg_temp.erra('select public.proximo_numero_os()', 'permission denied', 'v
 
 select pg_temp.erra('select * from public.empresas', 'permission denied', 'visitante nao ve oticas');
 select pg_temp.erra('select public.meu_acesso()', 'permission denied', 'visitante nao consulta acesso');
+select pg_temp.erra('select * from public.listar_mensalidades()', 'permission denied', 'visitante nao ve mensalidades');
 select pg_temp.erra('select * from copia_antes_das_oticas.clientes', 'permission denied', 'visitante nao le a copia');
 set role authenticated;
 select pg_temp.erra('select * from copia_antes_das_oticas.clientes', 'permission denied', 'nem quem esta logado');
