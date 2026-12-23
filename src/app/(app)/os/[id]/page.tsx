@@ -116,7 +116,7 @@ export default function PaginaOS() {
 
         <section className="folha py-1">
           {andando && <button className="linha" onClick={() => setJanela("link")}><span><strong className="block">Link para o cliente acompanhar</strong><span className="text-tinta-2">{o.status === "pronto" ? "O cliente vê: Pronto para retirada" : "O cliente vê: Confeccionando"}</span></span><Seta className="size-5 shrink-0 text-marca" /></button>}
-          <Link href={`/clientes/${o.cliente_id}`} className="linha"><span><strong className="block">Cadastro do cliente</strong><span className="text-tinta-2">Endereço, histórico de grau e outras OS</span></span><Seta className="size-5 shrink-0 text-marca" /></Link>
+          <Link href={`/clientes/${o.cliente_id}`} className="linha"><span><strong className="block">Cadastro do cliente</strong><span className="text-tinta-2">CPF, histórico de grau e outras OS</span></span><Seta className="size-5 shrink-0 text-marca" /></Link>
           <button className="linha" onClick={() => setJanela("editar")}><span><strong className="block">Editar OS</strong><span className="text-tinta-2">Número, serviços, datas, valor e observações</span></span><Seta className="size-5 shrink-0 text-marca" /></button>
           <button className="linha" onClick={() => setJanela("cliente")}><span><strong className="block">Trocar cliente</strong><span className="text-tinta-2">Quando a OS está no cadastro errado</span></span><Seta className="size-5 shrink-0 text-marca" /></button>
         </section>

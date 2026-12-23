@@ -25,6 +25,13 @@ export interface Pagamento {
   id: string; os_id: string; cliente_id: string; valor: number; forma_pagamento: Forma;
   parcelas: number | null; detalhe: string | null; pago_em: string; created_at: string;
 }
+/** Conserto rapido, pago na hora: sem OS e sem ficha de cliente. */
+export interface Avulso { id: string; nome: string; descricao: string; valor: number; forma_pagamento: Forma; feito_em: string }
+/** O que entrou no caixa, venha de uma OS ou de um servico avulso. */
+export interface Recebimento {
+  id: string; nome: string; valor: number; forma_pagamento: Forma; parcelas: number | null; detalhe: string | null; pago_em: string; quando: string;
+  os: { id: string; numero: number } | null;
+}
 export interface Anexo { id: string; os_id: string; storage_path: string; tipo_anexo: "pedido" | "receita" | "outro"; url?: string }
 export interface EventoOS { id: string; de: Status | null; para: Status; created_at: string }
 /** "aberto" quer dizer que a conversa foi aberta; quem envia e a pessoa. */
@@ -34,11 +41,13 @@ export interface Aviso {
 }
 export interface Cliente {
   id: string; nome: string; nome_receita: string | null; nome_contato: string | null; telefone: string | null;
-  observacoes: string | null; endereco: string | null; bairro: string | null; cidade: string | null;
-  qtd_os: number; total_gasto: number; saldo_aberto: number; ultima_os: string | null; ultimo_grau: Grau | null;
+  cpf: string | null; observacoes: string | null;
+  qtd_os: number; total_gasto: number; gasto_consertos: number; saldo_aberto: number; ultima_os: string | null; ultimo_grau: Grau | null;
 }
 export interface Perfil { user_id: string; nome: string; email: string; papel: "dono" | "atendente"; ativo: boolean; empresa_id: string }
-export interface Cadastro { nome_contato: string; endereco: string; bairro: string; cidade: string; observacoes: string }
+export interface Cadastro { nome_contato: string; observacoes: string }
+/** CPF escrito numa OS ou nas observacoes e que ainda nao esta na ficha. Com ficha_id, outra ficha ja tem este CPF. */
+export interface CpfAnotado { cliente_id: string; cliente_nome: string; cpf: string; numero_os: number | null; ficha_id: string | null; ficha_nome: string | null }
 /** Quem entrou, de qual otica e em que situacao. */
 export interface Acesso extends Perfil {
   admin: boolean; empresa_nome: string; empresa_ativa: boolean; aguardando: boolean; whatsapp_liberado: boolean; contato_nome: string; contato_telefone: string | null;

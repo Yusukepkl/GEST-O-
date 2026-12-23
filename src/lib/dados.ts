@@ -1,7 +1,7 @@
-import { hoje } from "./formato";
+import { cpfValido, digitos, hoje } from "./formato";
 import { sb } from "./supabase";
 import { converterLegado, ehLegado, type Backup } from "./legado";
-import type { Acesso, Anexo, Aviso, Cadastro, Cliente, Config, Contato, Empresa, EventoOS, Evento, Forma, Grau, Item, Marca, Mensalidade, Ordem, Pagamento, Perfil, Status } from "./tipos";
+import type { Acesso, Anexo, Aviso, Avulso, Cadastro, Cliente, Config, Contato, CpfAnotado, Empresa, EventoOS, Evento, Forma, Grau, Item, Marca, Mensalidade, Ordem, Pagamento, Perfil, Recebimento, Status } from "./tipos";
 
 type Resposta<T> = { data: T | null; error: { message: string; code?: string } | null };
 function ok<T>(r: Resposta<T>): T {
@@ -37,7 +37,7 @@ export function aoMudar(f: () => void): () => void {
   if (!canal) {
     let caiu = false;
     canal = sb.channel("loja");
-    for (const table of ["ordens_servico", "pagamentos"]) canal.on("postgres_changes", { event: "*", schema: "public", table }, mudou);
+    for (const table of ["ordens_servico", "pagamentos", "servicos_avulsos"]) canal.on("postgres_changes", { event: "*", schema: "public", table }, mudou);
     canal.subscribe((s) => { if (s !== "SUBSCRIBED") caiu = true; else if (caiu) { caiu = false; mudou(); } }); // o que mudou durante a queda nao e reenviado
   }
   return () => {
@@ -132,8 +132,9 @@ export async function removerAnexo(a: Anexo) {
 const paraCliente = (c: Cliente): Cliente => ({ ...c, ultimo_grau: c.ultimo_grau && paraGrau(c.ultimo_grau) });
 export const listarClientes = () =>
   todas<Cliente>((a, b) => sb.from("v_clientes").select("*").order("nome").order("id").range(a, b)).then((l) => l.map(paraCliente));
-export async function buscarCliente(telefone: string, nomeReceita: string, nomeContato: string): Promise<Cliente | null> {
-  const id = ok(await sb.rpc("buscar_cliente", { p_telefone: telefone, p_nome_receita: nomeReceita, p_nome_contato: nomeContato })) as string | null;
+/** O CPF vem primeiro; sem ele, telefone e depois nome. */
+export async function buscarCliente(telefone: string, nome: string, cpf: string): Promise<Cliente | null> {
+  const id = ok(await sb.rpc("buscar_cliente", { p_telefone: telefone, p_nome_receita: nome, p_nome_contato: "", p_cpf: cpfValido(cpf) ? digitos(cpf) : null })) as string | null;
   const c = id ? (ok(await sb.from("v_clientes").select("*").eq("id", id).maybeSingle()) as Cliente | null) : null;
   return c && paraCliente(c);
 }
@@ -149,9 +150,13 @@ export async function obterCliente(id: string): Promise<FichaCliente> {
   if (!cliente) throw new Error("Este cadastro foi excluído ou juntado a outro. Na OS, use Trocar cliente para ligar a um cadastro novo.");
   return { cliente: paraCliente(cliente), ordens: ok(o) as Ordem[], graus: (ok(g) as Grau[]).map(paraGrau), pagamentos: (ok(p) as LinhaPagamento[]).map(paraPagamento) };
 }
-export const salvarCliente = async (id: string, c: Cadastro & { telefone: string; nome_receita: string }) => {
-  ok(await sb.from("clientes").update({ ...c, telefone: c.telefone || null }).eq("id", id));
+export const salvarCliente = async (id: string, c: Partial<Cadastro> & { telefone?: string; nome_receita?: string; cpf?: string }) => {
+  ok(await sb.from("clientes").update({ ...c, ...(c.telefone !== undefined && { telefone: c.telefone || null }), ...(c.cpf !== undefined && { cpf: digitos(c.cpf) || null }) }).eq("id", id));
 };
+/** Outra ficha ativa com o mesmo CPF: e a mesma pessoa. */
+export const fichaDoCpf = async (cpf: string, menos: string) =>
+  ok(await sb.from("v_clientes").select("id,nome,qtd_os").eq("cpf", digitos(cpf)).neq("id", menos).maybeSingle()) as Pick<Cliente, "id" | "nome" | "qtd_os"> | null;
+export const cpfsAnotados = async () => ok(await sb.rpc("cpfs_anotados")) as CpfAnotado[];
 /** Tira o cadastro da lista. As OS e os pagamentos continuam guardados. */
 export const excluirCliente = async (id: string, volta = false) => {
   ok(await sb.from("clientes").update({ deleted_at: volta ? null : new Date().toISOString() }).eq("id", id).is("mesclado_em_id", null));
@@ -161,11 +166,32 @@ export const mesclar = async (origem: string, destino: string) => { ok(await sb.
 /* caixa */
 type PagamentoDoCaixa = LinhaPagamento & { ordens_servico: { numero_os: number }; clientes: { nome: string } };
 /** Dias no horario da loja; "ate" fica de fora. */
-export const pagamentosEntre = async (de: string, ate: string) =>
-  (await todas<PagamentoDoCaixa>((a, b) =>
-    sb.from("pagamentos").select("*, ordens_servico(numero_os), clientes(nome)")
-      .gte("pago_em", `${de}T00:00:00-03:00`).lt("pago_em", `${ate}T00:00:00-03:00`)
-      .order("pago_em", { ascending: false }).order("id").range(a, b))).map(paraPagamento);
+export async function recebimentosEntre(de: string, ate: string): Promise<Recebimento[]> {
+  const [pagos, avulsos] = await Promise.all([
+    todas<PagamentoDoCaixa>((a, b) =>
+      sb.from("pagamentos").select("*, ordens_servico(numero_os), clientes(nome)")
+        .gte("pago_em", `${de}T00:00:00-03:00`).lt("pago_em", `${ate}T00:00:00-03:00`)
+        .order("pago_em", { ascending: false }).order("id").range(a, b)),
+    avulsosEntre(de, ate),
+  ]);
+  return [
+    ...pagos.map((p) => ({ ...paraPagamento(p), quando: p.pago_em, nome: p.clientes.nome, os: { id: p.os_id, numero: p.ordens_servico.numero_os } })),
+    ...avulsos.map((a) => ({ id: a.id, nome: a.nome, valor: a.valor, forma_pagamento: a.forma_pagamento, parcelas: null, detalhe: a.descricao, pago_em: hoje(new Date(a.feito_em)), quando: a.feito_em, os: null })),
+  ].sort((a, b) => Date.parse(b.quando) - Date.parse(a.quando));
+}
+
+/* servico avulso: sem OS e sem ficha */
+export const avulsosEntre = (de: string, ate: string) =>
+  todas<Avulso>((a, b) => sb.from("servicos_avulsos").select("*").gte("feito_em", `${de}T00:00:00-03:00`).lt("feito_em", `${ate}T00:00:00-03:00`)
+    .order("feito_em", { ascending: false }).order("id").range(a, b));
+/** A chave identifica a tentativa: repetir com a mesma chave nao registra em dobro. */
+export const registrarAvulso = async (chave: string, a: Pick<Avulso, "nome" | "descricao" | "valor" | "forma_pagamento">) => {
+  ok(await sb.rpc("registrar_avulso", { p_chave: chave, p_nome: a.nome, p_descricao: a.descricao, p_valor: a.valor, p_forma: a.forma_pagamento }));
+};
+export const apagarAvulso = async (id: string) => {
+  const r = ok(await sb.from("servicos_avulsos").delete().eq("id", id).select("id")) as unknown[];
+  if (!r.length) throw new Error("Só o dono pode apagar um serviço avulso.");
+};
 
 /* ajustes, equipe e avisos */
 export const obterConfig = async () => ok(await sb.from("configuracoes").select("*").single()) as Config;
@@ -264,7 +290,7 @@ export async function exportar(passo: (t: string) => void): Promise<Blob> {
   }
   return new Blob([JSON.stringify(b)], { type: "application/json" });
 }
-export interface Importado { clientes: number; ordens_servico: number; ordens_ignoradas: number; pagamentos: number; fotos: number; fotos_falhas: number }
+export interface Importado { clientes: number; ordens_servico: number; ordens_ignoradas: number; pagamentos: number; servicos_avulsos: number; fotos: number; fotos_falhas: number }
 export async function importar(arquivo: File, passo: (t: string) => void): Promise<Importado> {
   let b: Backup;
   try { b = JSON.parse(await arquivo.text()); } catch { throw new Error("Este arquivo não é um backup válido."); }

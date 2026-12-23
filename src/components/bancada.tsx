@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { FaixaAvulso } from "@/components/avulso";
 import { MarcaDaOtica } from "@/components/marca";
 import { JanelaEntregar } from "@/components/receber";
 import { CartaoOS, Espera, Seta, erroTexto, recado, semMovimento, useDados } from "@/components/ui";
@@ -102,6 +103,7 @@ export function Bancada({ tipo, aviso }: { tipo: TipoOS; aviso?: ReactNode }) {
         : <><Link href="/os" className="inline-flex min-h-11 items-center px-2 text-[16px] whitespace-nowrap font-semibold text-[#d3ebe3]">Todas as OS</Link>
         <Link href="/ajustes" className="inline-flex min-h-11 items-center px-2 text-[16px] whitespace-nowrap font-semibold text-[#d3ebe3] lg:hidden">Ajustes</Link></>}</div>
       <p className="mt-1 mb-4 text-[#d3ebe3]">{atrasadas > 0 && `${atrasadas} ${atrasadas === 1 ? "atrasada" : "atrasadas"} e `}{dinheiro(aReceber)} para receber.</p>
+      {conserto && <FaixaAvulso />}
       <input type="search" className="entrada border-0 lg:mb-6 lg:max-w-md" aria-label="Buscar OS" placeholder="Número, cliente ou telefone" value={busca} onChange={(e) => setBusca(e.target.value)} />
       {q ? <div className="h-5 lg:hidden" /> : <div className="relative mt-4 lg:hidden">
         <div ref={abas} role="group" aria-label="Etapas" className={`grid ${conserto ? "grid-cols-3" : "grid-cols-4"}`}>{colunas.map((s, i) => <button key={s} aria-pressed={aba === i} onClick={() => irPara(i)}

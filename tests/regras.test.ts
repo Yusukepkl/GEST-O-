@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { montarComprovante } from "../src/lib/comprovante";
 import { areaDoLogo } from "../src/lib/foto";
-import { lerGrau, lerValor, normalizarTelefone, prazoEm, resumoGrau, telefoneValido } from "../src/lib/formato";
+import { adivinharTipo, cpf, cpfValido, lerGrau, lerValor, normalizarTelefone, prazoEm, resumoGrau, telefoneValido } from "../src/lib/formato";
 import { converterLegado, lerForma } from "../src/lib/legado";
 import { mensagemMensalidade, prazoMensalidade, resumoMensalidades, situacaoMensalidade } from "../src/lib/mensalidade";
 import { colunas, diasParado, faixa, fechar, somar } from "../src/lib/periodo";
@@ -158,4 +158,16 @@ test("logo: corta a sobra e reconhece logo claro", () => {
   assert.deepEqual(areaDoLogo(img([255, 255, 255, 255], [10, 90, 70, 255])), { x: 3, y: 2, l: 4, a: 3, claro: false });
   assert.deepEqual(areaDoLogo(img([0, 0, 0, 0], [255, 255, 255, 255])), { x: 3, y: 2, l: 4, a: 3, claro: true });
   assert.throws(() => areaDoLogo(img([255, 255, 255, 255], [255, 255, 255, 255])), /em branco/);
+});
+
+test("CPF: confere os digitos e escreve com pontos", () => {
+  assert.ok(cpfValido("529.982.247-25"));
+  assert.ok(!cpfValido("529.982.247-24") && !cpfValido("111.111.111-11") && !cpfValido("5299822472") && !cpfValido(null));
+  assert.equal(cpf("5299"), "529.9");
+  assert.equal(cpf("52998224725999"), "529.982.247-25");
+});
+
+test("limpar lentes e servico, nao lente nova", () => {
+  assert.equal(adivinharTipo("Limpar lentes"), "servico");
+  assert.equal(adivinharTipo("Troca de lentes"), "lente");
 });

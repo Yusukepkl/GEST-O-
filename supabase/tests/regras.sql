@@ -390,6 +390,78 @@ select pg_temp.ok((select count(*) = 0 from storage.objects) and (select count(*
 reset role;
 update empresas set ativa = true where id = :'e3';
 select pg_temp.ok((select not public from storage.buckets where id = 'marcas'), 'logos fora de endereco publico');
+-- ---------------------------------------------------------------- CPF e servico avulso (CPFs inventados)
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c3';
+select pg_temp.ok(app_private.cpf_valido('52998224725') and app_private.cpf_valido('11144477735') and not app_private.cpf_valido('52998224724')
+  and not app_private.cpf_valido('11111111111') and not app_private.cpf_valido('5299822472'), 'confere os digitos do CPF');
+select abrir_os('{"tipo":"conserto","nome_receita":"Vera Cruz","telefone":"21955554444","cpf":"529.982.247-25","previsao_entrega":"2030-01-10","valor_total":40,"sinal":{"valor":40,"forma":"pix"}}') as cp1 \gset
+select cliente_id as vera from ordens_servico where id = :'cp1' \gset
+select abrir_os('{"nome_receita":"Vera C. Lima","telefone":"21944443333","cpf":"52998224725","previsao_entrega":"2030-01-10","valor_total":100,"sinal":{"valor":60,"forma":"pix"}}') as cp2 \gset
+select pg_temp.ok((select cliente_id = :'vera' from ordens_servico where id = :'cp2'), 'mesmo CPF cai na mesma ficha, com outro nome e telefone');
+select pg_temp.ok((select cpf = '52998224725' and total_gasto = 100 and gasto_consertos = 40 and saldo_aberto = 40 from v_clientes where id = :'vera'), 'ficha mostra o gasto total e o gasto em consertos');
+select pg_temp.ok(buscar_cliente('21955554444', null, null, '111.444.777-35') is null, 'telefone da familia com outro CPF e outra pessoa');
+select pg_temp.ok(buscar_cliente('21955554444', null, null) = :'vera', 'sem CPF, o telefone continua valendo');
+select pg_temp.erra(format($$select abrir_os('{"cliente_id":"%s","cpf":"11144477735","previsao_entrega":"2030-01-10","valor_total":1}')$$, :'vera'), 'diferente', 'nao troca o CPF da ficha ao abrir OS');
+select pg_temp.erra($$select abrir_os('{"criar_novo":true,"nome_receita":"Vera","cpf":"52998224725","previsao_entrega":"2030-01-10","valor_total":1}')$$, 'já está na ficha de Vera Cruz', 'nao cria segunda ficha com o mesmo CPF');
+select pg_temp.erra($$select abrir_os('{"nome_receita":"Erro","cpf":"52998224724","previsao_entrega":"2030-01-10","valor_total":1}')$$, 'não existe', 'CPF errado e recusado');
+-- CPF anotado na OS
+select abrir_os('{"criar_novo":true,"nome_receita":"Verinha","previsao_entrega":"2030-01-10","valor_total":0,"observacoes":"cliente CPF 529.982.247-25"}') as cp3 \gset
+select abrir_os('{"criar_novo":true,"nome_receita":"Ciro Paz","previsao_entrega":"2030-01-10","valor_total":0,"itens":[{"descricao":"Solda cpf: 11144477735"}]}') as cp4 \gset
+select abrir_os('{"criar_novo":true,"nome_receita":"So Telefone","previsao_entrega":"2030-01-10","valor_total":0,"observacoes":"recado 52998224725, CPF 529.982.247-24"}') as cp5 \gset
+select cliente_id as verinha from ordens_servico where id = :'cp3' \gset
+select cliente_id as ciro from ordens_servico where id = :'cp4' \gset
+select pg_temp.ok((select count(*) = 2 from cpfs_anotados()), 'acha so CPF valido e escrito como CPF');
+select pg_temp.ok((select ficha_id = :'vera' and ficha_nome = 'Vera Cruz' from cpfs_anotados() where cliente_id = :'verinha'), 'aponta a ficha que ja tem o CPF');
+select pg_temp.ok((select ficha_id is null and cpf = '11144477735' from cpfs_anotados() where cliente_id = :'ciro'), 'CPF sem ficha aparece para salvar');
+select pg_temp.erra(format('update clientes set cpf = %L where id = %L', '529.982.247-25', :'verinha'), 'já está na ficha', 'editar tambem nao repete o CPF');
+update clientes set cpf = '111.444.777-35' where id = :'ciro';
+select pg_temp.ok((select cpf = '11144477735' from v_clientes where id = :'ciro') and (select count(*) = 1 from cpfs_anotados()), 'CPF salvo sem pontos e sai da lista');
+select pg_temp.erra(format('select juntar_clientes(%L, %L)', :'ciro', :'vera'), 'duas pessoas', 'CPFs diferentes nao se juntam');
+select juntar_clientes(:'verinha', :'vera');
+select pg_temp.ok((select qtd_os = 3 and cpf = '52998224725' from v_clientes where id = :'vera') and (select mesclado_em_id = :'vera' and deleted_at is not null from clientes where id = :'verinha'), 'juntar leva as OS e arquiva a repetida');
+-- o CPF da origem passa para o destino que nao tinha
+select cliente_id as semcpf from ordens_servico where id = :'cp5' \gset
+select juntar_clientes(:'ciro', :'semcpf');
+select pg_temp.ok((select cpf = '11144477735' from v_clientes where id = :'semcpf'), 'CPF passa para a ficha que fica');
+select pg_temp.erra(format('update clientes set deleted_at = null where id = %L', :'ciro'), 'já está na ficha', 'ficha arquivada nao volta com CPF repetido');
+-- avulso
+select registrar_avulso('00000000-0000-0000-0000-00000000fa01', ' Téo ', 'Limpar lentes', 15, 'dinheiro') as av \gset
+select registrar_avulso(:'av', 'Téo', 'Limpar lentes', 15, 'dinheiro');
+select pg_temp.ok((select count(*) = 1 and min(nome) = 'Téo' and min(valor) = 15 from servicos_avulsos), 'avulso gravado uma vez so');
+select pg_temp.ok((select count(*) = 0 from v_clientes where nome = 'Téo'), 'avulso nao cria ficha');
+select pg_temp.erra($$select registrar_avulso(gen_random_uuid(), '', 'Solda', 10, 'pix')$$, 'nome', 'avulso pede o nome');
+select pg_temp.erra($$select registrar_avulso(gen_random_uuid(), 'A', ' ', 10, 'pix')$$, 'foi feito', 'avulso pede o servico');
+select pg_temp.erra($$select registrar_avulso(gen_random_uuid(), 'A', 'Solda', 0, 'pix')$$, 'maior que zero', 'avulso pede o valor');
+select pg_temp.erra('update servicos_avulsos set valor = 1', 'permission denied', 'avulso nao se edita por fora');
+-- backup
+create temp table bkc as select exportar_backup() as j;
+select pg_temp.ok((select jsonb_array_length(j -> 'servicos_avulsos') = 1 from bkc), 'avulso vai no backup');
+delete from servicos_avulsos;
+select importar_dados(j) from bkc;
+select pg_temp.ok((select count(*) = 1 from servicos_avulsos) and (select count(*) = 1 from v_clientes where cpf = '52998224725'), 'avulso volta e a ficha nao duplica');
+select importar_dados(jsonb_build_object('versao', 1, 'ordens_servico', '[]'::jsonb, 'clientes',
+  '[{"id":"00000000-0000-0000-0000-00000000fc01","nome_receita":"Vera de outro arquivo","cpf":"52998224725"}]'::jsonb));
+select pg_temp.ok((select cpf is null from v_clientes where id = '00000000-0000-0000-0000-00000000fc01')
+  and (select ficha_id = :'vera' from cpfs_anotados() where cliente_id = '00000000-0000-0000-0000-00000000fc01'), 'CPF repetido na importacao vira sugestao de juntar');
+-- outra otica e atendente
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
+select pg_temp.ok((select count(*) = 0 from servicos_avulsos) and (select count(*) = 0 from cpfs_anotados()) and buscar_cliente(null, null, null, '52998224725') is null, 'outra otica nao ve avulso nem CPF');
+select abrir_os('{"nome_receita":"Vera Cruz","cpf":"52998224725","previsao_entrega":"2030-01-10","valor_total":0}') as cpo \gset
+select pg_temp.ok((select count(*) = 1 from v_clientes where cpf = '52998224725'), 'a mesma pessoa pode ser cliente de duas oticas');
+delete from servicos_avulsos;
+reset role;
+update equipe set papel = 'atendente' where user_id = '00000000-0000-0000-0000-0000000000c3';
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c3';
+delete from servicos_avulsos;
+select pg_temp.ok((select count(*) = 1 from servicos_avulsos), 'atendente registra, mas nao apaga avulso');
+reset role;
+update equipe set papel = 'dono' where user_id = '00000000-0000-0000-0000-0000000000c3';
+set role anon;
+select pg_temp.erra('select * from public.servicos_avulsos', 'permission denied', 'visitante nao ve avulsos');
+select pg_temp.erra('select * from public.cpfs_anotados()', 'permission denied', 'visitante nao ve CPF');
+reset role;
 -- toda tabela da API com RLS, e toda tabela de dados com a otica
 select pg_temp.ok(not exists (select 1 from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity), 'RLS ligado em todas as tabelas');
 set role anon;
