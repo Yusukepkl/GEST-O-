@@ -40,6 +40,17 @@ export function telefone(t: string | null | undefined): string {
   return t ?? "";
 }
 
+/** Confere os dois digitos finais, para nao guardar CPF digitado errado. */
+export function cpfValido(t: string | null | undefined): boolean {
+  const d = digitos(t);
+  if (d.length !== 11 || /^(.)\1+$/.test(d)) return false;
+  const digito = (n: number) => (([...d.slice(0, n)].reduce((s, x, i) => s + Number(x) * (n + 1 - i), 0) * 10) % 11) % 10;
+  return digito(9) === Number(d[9]) && digito(10) === Number(d[10]);
+}
+/** Pontos e traco entram enquanto a pessoa digita. */
+export const cpf = (t: string | null | undefined) =>
+  digitos(t).slice(0, 11).replace(/^(\d{3})(\d)/, "$1.$2").replace(/^(\d{3}\.\d{3})(\d)/, "$1.$2").replace(/^(\d{3}\.\d{3}\.\d{3})(\d)/, "$1-$2");
+
 export const normalizar = (t: string | null | undefined) =>
   (t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -74,6 +85,7 @@ export function resumoGrau(g: Grau | null | undefined): string {
 
 /** O tipo do item sai da propria descricao: uma pergunta a menos no balcao. */
 export function adivinharTipo(descricao: string): TipoItem {
+  if (/limp/i.test(descricao)) return "servico"; // limpar lentes nao e lente nova
   if (/lente|multi|vis[aã]o|foto|blue|bifocal/i.test(descricao)) return "lente";
   return /arma[cç]/i.test(descricao) ? "armacao" : "servico";
 }

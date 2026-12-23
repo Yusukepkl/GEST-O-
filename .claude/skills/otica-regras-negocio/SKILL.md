@@ -42,7 +42,7 @@ Toda OS segue obrigatoriamente este fluxo de status:
 
 ## Regras de Clientes e Deduplicacao
 
-- **Vinculacao automatica:** Ao abrir uma OS, buscar clientes existentes por telefone normalizado (apenas digitos com DDD) ou nome antes de criar um novo registro.
+- **Vinculacao automatica:** Ao abrir uma OS, buscar clientes existentes por CPF (criterio principal), telefone normalizado (apenas digitos com DDD) ou nome antes de criar um novo registro.
 - **Prioridade do nome da receita:** Quando houver divergencia entre o nome escrito na OS/atendimento e o nome oficial na receita medica, o **nome da receita tem prioridade** como nome principal do cadastro (manter apelido ou nome de contato em campo secundario, se necessario).
 - **Mesclagem de duplicados:** Disponibilizar acao explicita para mesclar dois cadastros (Cliente Origem -> Cliente Destino). A operacao deve:
   1. Transferir todas as `ordens_servico`, `receitas_graus` e `pagamentos` do Cliente Origem para o Cliente Destino.
@@ -89,7 +89,7 @@ Implementar em dois niveis progressivos:
 
 Usar os seguintes nomes de tabelas como padrao:
 
-- `clientes` (`id`, `nome_receita`, `nome_contato`, `telefone`, `observacoes`, `created_at`)
+- `clientes` (`id`, `nome_receita`, `nome_contato`, `telefone`, `cpf`, `observacoes`, `created_at`)
 - `ordens_servico` (`id`, `numero_os`, `cliente_id`, `status`, `previsao_entrega`, `entregue_em`, `valor_total`, `observacoes`, `created_at`)
 - `os_itens` (`id`, `os_id`, `tipo`, `descricao`, `valor`)
 - `receitas_graus` (`id`, `cliente_id`, `os_id`, `data_receita`, `od_esf`, `od_cil`, `od_eixo`, `od_adicao`, `oe_esf`, `oe_cil`, `oe_eixo`, `oe_adicao`, `observacoes`)

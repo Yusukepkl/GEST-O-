@@ -35,7 +35,7 @@ export default function Ajustes() {
     await fazer(async () => {
       try {
         const r = await importar(f, setPasso);
-        setResultado([`${r.ordens_servico} OS, ${r.clientes} clientes, ${r.pagamentos} pagamentos e ${r.fotos} fotos novas.`,
+        setResultado([`${r.ordens_servico} OS, ${r.clientes} clientes, ${r.pagamentos} pagamentos, ${r.servicos_avulsos} avulsos e ${r.fotos} fotos novas.`,
           r.ordens_ignoradas > 0 && `${r.ordens_ignoradas} OS já estavam aqui e ficaram como estavam.`,
           r.fotos_falhas > 0 && `${r.fotos_falhas} fotos não subiram. Importe o mesmo arquivo de novo para tentar outra vez.`].filter(Boolean).join(" "));
       } catch (e) { setResultado(erroTexto(e)); }
@@ -54,7 +54,7 @@ export default function Ajustes() {
     {!dono && <p className="folha">Só o dono muda os ajustes e baixa o backup.</p>}
     {dono && <>
       <section className="folha grid gap-4"><h2>Backup e importação</h2>
-        <p>O backup leva tudo: ordens, clientes, receitas, pagamentos e fotos. Para importar, use um backup deste sistema ou o da página antiga; importar de novo não duplica.</p>
+        <p>O backup leva tudo: ordens, clientes, receitas, pagamentos, serviços avulsos e fotos. Para importar, use um backup deste sistema ou o da página antiga; importar de novo não duplica.</p>
         <div className="flex flex-wrap gap-2"><button className="botao botao-forte" disabled={ocupado} onClick={baixar}>Baixar backup</button>
           <label className={`botao ${ocupado ? "opacity-45" : ""}`}>Importar arquivo<input type="file" accept=".json,application/json" className="sr-only" disabled={ocupado} onChange={(e) => { void trazer(e.target.files?.[0]); e.target.value = ""; }} /></label></div>
         <p role="status" className="font-semibold empty:hidden">{passo || resultado}</p>

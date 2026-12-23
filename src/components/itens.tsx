@@ -8,7 +8,7 @@ export const lerItens = (l: ItemEscrito[]): Item[] =>
   l.filter((i) => i.descricao.trim()).map((i) => ({ descricao: i.descricao, tipo: adivinharTipo(i.descricao), valor: lerValor(i.valor) ?? 0, etapa: i.etapa ?? null }));
 export const somaItens = (l: ItemEscrito[]) => l.reduce((s, i) => s + (lerValor(i.valor) ?? 0), 0);
 
-const COMUNS: Record<TipoOS, string[]> = { grau: ["Visão simples", "Multifocal", "Troca de lentes", "Conserto"], conserto: ["Solda", "Haste", "Charneira", "Plaquetas", "Parafuso"] };
+export const COMUNS: Record<TipoOS, string[]> = { grau: ["Visão simples", "Multifocal", "Troca de lentes", "Conserto"], conserto: ["Limpar lentes", "Solda", "Haste", "Charneira", "Plaquetas", "Parafuso"] };
 /** Os servicos mais pedidos, com um toque. Tocar de novo tira. */
 export function ServicosComuns({ tipo, itens, mudar }: { tipo: TipoOS; itens: ItemEscrito[]; mudar: (l: ItemEscrito[]) => void }) {
   const tem = (d: string) => itens.some((i) => i.descricao === d);
